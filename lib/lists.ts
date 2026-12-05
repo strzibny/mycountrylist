@@ -163,3 +163,35 @@ export function getPublicList(id: string): PublicList | null {
   )
   return { ...(toList(row) as unknown as Omit<PublicList, 'countries'>), countries }
 }
+
+/** A list as the public directory shows it (/directory). */
+export interface DirectoryList {
+  id: string
+  name: string
+  description: string | null
+  updated_at: string
+  country_count: number
+  owner_name: string
+}
+
+/**
+ * Lists in the public directory: public and discoverable, of owners who aren't
+ * suspended, newest first, at most 50. `query` matches the name (case-insensitive for
+ * ASCII; LIKE wildcards in it are matched literally).
+ */
+export function searchPublicLists(query = ''): DirectoryList[] {
+  const q = query.trim()
+  const pattern = q ? `%${q.replace(/[\\%_]/g, '\\$&')}%` : null
+  return all<DirectoryList>(
+    `SELECT l.id, l.name, l.description, l.updated_at,
+            (SELECT count(DISTINCT c.country_code) FROM list_countries c WHERE c.list_id = l.id AND c.region_code IS NULL) AS country_count,
+            coalesce(nullif(p.full_name, ''), 'Anonymous') AS owner_name
+       FROM country_lists l
+       LEFT JOIN profiles p ON p.id = l.user_id
+      WHERE l.is_public = 1 AND l.is_discoverable = 1 AND p.suspended_at IS NULL
+        AND (? IS NULL OR l.name LIKE ? ESCAPE '\\')
+      ORDER BY l.updated_at DESC
+      LIMIT 50`,
+    pattern, pattern,
+  )
+}

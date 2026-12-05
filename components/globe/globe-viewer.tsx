@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import { Plus, Minus, RotateCcw, Pause, Play } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { buildCountryMeshes, countryAt, toCartesian, type CountryMeshes, type GeoJSON } from './globe-geometry'
+import { buildCountryMeshes, countryAt, toCartesian, type CountryMeshes, type GlobeGeometry } from './globe-geometry'
+import { loadGlobeGeometry, onGlobeProgress } from './globe-loader'
+import { GlobeLoading } from './globe-loading'
 import { GLOBE, colorForEntry, countriesWithSelectedRegions, type Palette } from './globe-theme'
 import { REGION_COUNTRIES, regionNoun } from '@/lib/regions'
 
@@ -39,34 +41,6 @@ interface GlobeViewerProps {
   readOnly?: boolean
 }
 
-interface GeoData {
-  countries: GeoJSON
-  regions: Record<string, GeoJSON>
-}
-
-// Module-level GeoJSON cache — survives across mounts/navigations
-let geoDataPromise: Promise<GeoData> | null = null
-
-function fetchGeoData(): Promise<GeoData> {
-  if (!geoDataPromise) {
-    const getJson = (url: string) => fetch(url).then(res => {
-      if (!res.ok) throw new Error(`${url}: ${res.status}`)
-      return res.json() as Promise<GeoJSON>
-    })
-    // Region data is optional: without it the country is drawn whole and can't be drilled into
-    const regions = Promise.all(Object.entries(REGION_COUNTRIES).map(([code, c]) =>
-      getJson(GLOBE.regionDataUrl(c.dataFile))
-        .then(geo => [code, geo] as const)
-        .catch(err => { console.error('Error loading region data:', err); return null }),
-    ))
-    geoDataPromise = Promise.all([getJson(GLOBE.dataUrl), regions]).then(([countries, loaded]) => ({
-      countries,
-      regions: Object.fromEntries(loaded.filter(r => r !== null)),
-    }))
-    geoDataPromise.catch(() => { geoDataPromise = null }) // retry on next mount
-  }
-  return geoDataPromise
-}
 
 /** Recolor the given entries from the current selection and hover. */
 function paintEntries(
@@ -101,7 +75,10 @@ const MAX_DISTANCE = 500
  */
 export function GlobeViewer({ selectedCountries, countryColors = {}, onCountryClick, onRegionClick, focusCountry = null, className = '', readOnly = false }: GlobeViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const [countries, setCountries] = useState<GeoData | null>(null)
+  const [geometry, setGeometry] = useState<GlobeGeometry | null>(null)
+  const [progress, setProgress] = useState<number | null>(0)
+  // Countries drawn: until then the loading bar covers the globe
+  const [isDrawn, setIsDrawn] = useState(false)
   const [isRotating, setIsRotating] = useState(true)
   const [webGLSupported, setWebGLSupported] = useState(true)
   const [isReady, setIsReady] = useState(false)
@@ -149,11 +126,14 @@ export function GlobeViewer({ selectedCountries, countryColors = {}, onCountryCl
     }
   }, [])
 
-  // Load country data (module-level cache avoids re-fetching across navigations)
+  // Load the globe's geometry (downloaded and triangulated once per visit, see globe-loader)
   useEffect(() => {
-    fetchGeoData()
-      .then(data => setCountries(data))
+    let cancelled = false
+    const stopFollowing = onGlobeProgress(setProgress)
+    loadGlobeGeometry()
+      .then(data => { if (!cancelled) setGeometry(data) })
       .catch(err => console.error('Error loading country data:', err))
+    return () => { cancelled = true; stopFollowing() }
   }, [])
 
   // Scene setup: renderer, camera, ocean, atmosphere, stars, controls, events
@@ -449,18 +429,19 @@ export function GlobeViewer({ selectedCountries, countryColors = {}, onCountryCl
   // Build the merged country meshes once both the scene and the data are ready
   useEffect(() => {
     const group = sceneGroupRef.current
-    if (!isReady || !countries || !group || meshesRef.current) return
+    if (!isReady || !geometry || !group || meshesRef.current) return
     let cancelled = false
-    buildCountryMeshes(countries.countries, countries.regions).then((meshes) => {
+    buildCountryMeshes(geometry).then((meshes) => {
       if (cancelled || !sceneGroupRef.current) { meshes.dispose(); return }
       meshesRef.current = meshes
       group.add(meshes.land, meshes.borders, meshes.regionBorders)
       updateRegionBorders(meshes, selectedSetRef.current, focusRef.current)
       paintEntries(meshes, meshes.entries.map(e => e.key), selectedSetRef.current, countryColorsRef.current, null)
       requestRenderRef.current()
+      setIsDrawn(true)
     })
     return () => { cancelled = true }
-  }, [isReady, countries])
+  }, [isReady, geometry])
 
   // Selection / colors changed: rewrite only the color buffer
   useEffect(() => {
@@ -572,11 +553,7 @@ export function GlobeViewer({ selectedCountries, countryColors = {}, onCountryCl
 
   return (
     <div ref={containerRef} className={`w-full h-full relative ${className}`}>
-      {!isReady && (
-        <div className="absolute inset-0 flex items-center justify-center bg-gray-950 rounded-lg z-10">
-          <div className="text-white">Loading globe...</div>
-        </div>
-      )}
+      <GlobeLoading progress={progress} done={isDrawn} />
 
       {/* Globe Controls */}
       <div className="absolute bottom-24 left-3 md:bottom-6 md:left-6 flex flex-col gap-2">

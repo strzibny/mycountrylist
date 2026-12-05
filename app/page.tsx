@@ -688,7 +688,8 @@ export default function Home() {
               </Button>
             </div>
             <ScrollArea className="flex-1">
-              {isLoadingLists ? (
+              {/* Only before the first load: a refresh (e.g. after saving) keeps the lists on screen */}
+              {isLoadingLists && lists.length === 0 ? (
                 <div className="p-4 text-center text-muted-foreground">Loading...</div>
               ) : lists.length === 0 ? (
                 <div className="p-4 text-center text-muted-foreground">No lists yet</div>

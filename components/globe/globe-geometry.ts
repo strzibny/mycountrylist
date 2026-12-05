@@ -232,16 +232,35 @@ function pushSegment(out: number[], a: number[], b: number[], r: number) {
 }
 
 /**
- * Build all countries as ONE merged mesh and all borders as ONE line mesh. Each vertex
- * knows its entry; each entry's colors are a row of a small texture (see LAND_SHADER),
- * so recoloring a country rewrites a few texels. Work is chunked so building doesn't
- * freeze the page.
+ * The globe's geometry as plain arrays: the slow part of drawing it (triangulating every
+ * country takes a second or more), with no GPU objects, so it can be computed once and
+ * reused by every globe shown afterwards (see buildCountryMeshes).
+ */
+export interface GlobeGeometry {
+  /** Land triangles, xyz per vertex */
+  positions: Float32Array
+  /** Index into `entries` of each vertex */
+  entryIndex: Float32Array
+  /** Country outlines, as line segment points */
+  borders: Float32Array
+  /** Borders between regions of the same country (e.g. US states) */
+  regionBorders: Float32Array
+  entries: CountryEntry[]
+}
+
+/**
+ * Triangulate all countries into one land geometry and all borders into line segments.
+ * Work is chunked so it doesn't freeze the page; `onProgress` gets the share done (0-1).
  *
  * `regions` maps a country code to its regions' GeoJSON (e.g. US -> states). Such a
  * country is filled from its regions, one entry per region keyed by ISO 3166-2, so a
  * single state can be colored; its outline still comes from the country feature.
  */
-export async function buildCountryMeshes(geo: GeoJSON, regions: Record<string, GeoJSON> = {}): Promise<CountryMeshes> {
+export async function computeGlobeGeometry(
+  geo: GeoJSON,
+  regions: Record<string, GeoJSON> = {},
+  onProgress?: (done: number) => void,
+): Promise<GlobeGeometry> {
   const THREE = await import('three')
 
   const R = GLOBE.radius
@@ -268,7 +287,7 @@ export async function buildCountryMeshes(geo: GeoJSON, regions: Record<string, G
     return { start, count: vertexCount - start }
   }
 
-  for (const feature of geo.features) {
+  for (const [featureIndex, feature] of geo.features.entries()) {
     const code = getCountryCode(feature.properties)
     const name = getCountryName(feature.properties)
 
@@ -321,6 +340,7 @@ export async function buildCountryMeshes(geo: GeoJSON, regions: Record<string, G
     }
 
     if (performance.now() - sliceStart > 12) {
+      onProgress?.((featureIndex + 1) / geo.features.length)
       await yieldToBrowser()
       sliceStart = performance.now()
     }
@@ -334,6 +354,26 @@ export async function buildCountryMeshes(geo: GeoJSON, regions: Record<string, G
   // Which entry (palette row) each vertex belongs to
   const entryIndex = new Float32Array(vertexCount)
   entries.forEach((e, i) => entryIndex.fill(i, e.start, e.start + e.count))
+  onProgress?.(1)
+
+  return {
+    positions,
+    entryIndex,
+    borders: new Float32Array(borderPoints),
+    regionBorders: new Float32Array(regionBorderPoints),
+    entries,
+  }
+}
+
+/**
+ * Build the globe's GPU objects from its geometry: all countries as ONE merged mesh and
+ * all borders as ONE line mesh. Each vertex knows its entry; each entry's colors are a
+ * row of a small texture (see LAND_SHADER), so recoloring a country rewrites a few
+ * texels. Fast: the geometry's arrays are used as they are (and stay reusable).
+ */
+export async function buildCountryMeshes(geometry: GlobeGeometry): Promise<CountryMeshes> {
+  const THREE = await import('three')
+  const { positions, entryIndex, entries } = geometry
 
   // Row per entry: RGB of up to maxStripeColors colors (linear), the count in the first alpha
   const width = GLOBE.maxStripeColors
@@ -359,14 +399,14 @@ export async function buildCountryMeshes(geo: GeoJSON, regions: Record<string, G
   )
 
   const borderGeometry = new THREE.BufferGeometry()
-  borderGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(borderPoints), 3))
+  borderGeometry.setAttribute('position', new THREE.BufferAttribute(geometry.borders, 3))
   const borders = new THREE.LineSegments(
     borderGeometry,
     new THREE.LineBasicMaterial({ color: GLOBE.border, transparent: true, opacity: GLOBE.borderOpacity, depthWrite: false }),
   )
 
   const regionBorderGeometry = new THREE.BufferGeometry()
-  regionBorderGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(regionBorderPoints), 3))
+  regionBorderGeometry.setAttribute('position', new THREE.BufferAttribute(geometry.regionBorders, 3))
   const regionBorders = new THREE.LineSegments(
     regionBorderGeometry,
     new THREE.LineBasicMaterial({ color: GLOBE.border, transparent: true, opacity: GLOBE.regionBorderOpacity, depthWrite: false }),
