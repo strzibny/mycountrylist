@@ -9,10 +9,10 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { CountryGroup, DEFAULT_COLOR } from '@/types/database'
 import { countCountries, regionNoun, rowKey, selectionKey } from '@/lib/regions'
 import { filterByGroup, globeColors, sectionOf } from '@/lib/selections'
-import { Globe, ChevronRight, ChevronUp, X, User, Info, List, LogOut } from 'lucide-react'
+import { Globe, ChevronRight, ChevronUp, X, User, Info, List, LogOut, Plus } from 'lucide-react'
 import Link from 'next/link'
 import { AboutDialog } from '@/components/about-dialog'
-import { MobileNavMenu } from '@/components/mobile-nav-menu'
+import { MobileNavItems, MobileNavMenu } from '@/components/mobile-nav-menu'
 import { SidePanel } from '@/components/globe/side-panel'
 import { AccountMenuItems } from '@/components/account-menu-items'
 import {
@@ -109,7 +109,16 @@ export function PublicListView({ list }: { list: SharedList }) {
                 Public lists
               </Button>
             </Link>
-            <MobileNavMenu onAbout={() => setShowAboutDialog(true)} />
+            {!user && (
+              <MobileNavMenu onAbout={() => setShowAboutDialog(true)}>
+                <DropdownMenuItem asChild className="cursor-pointer">
+                  <Link href="/">
+                    <Plus className="mr-2 h-4 w-4" />
+                    Make your own
+                  </Link>
+                </DropdownMenuItem>
+              </MobileNavMenu>
+            )}
             {user ? (
               <>
                 <Link href="/lists" aria-label="My lists">
@@ -137,6 +146,7 @@ export function PublicListView({ list }: { list: SharedList }) {
                       </div>
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator />
+                    <MobileNavItems onAbout={() => setShowAboutDialog(true)} />
                     <AccountMenuItems />
                     <DropdownMenuItem
                       className="cursor-pointer text-red-400 focus:text-red-400"
@@ -149,7 +159,7 @@ export function PublicListView({ list }: { list: SharedList }) {
                 </DropdownMenu>
               </>
             ) : (
-              <Link href="/">
+              <Link href="/" className="hidden md:block">
                 <Button variant="outline" className="bg-white/10 border-transparent text-white hover:bg-gray-700 hover:text-white">
                   Make your own
                 </Button>

@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import { Plus, Minus, RotateCcw, Pause, Play, Tag } from 'lucide-react'
 import { geoArea, geoCentroid } from 'd3-geo'
 import { Button } from '@/components/ui/button'
-import { IconTooltip } from '@/components/ui/icon-tooltip'
 import { buildCountryMeshes, countryAt, toCartesian, type CountryMeshes, type GlobeGeometry } from './globe-geometry'
 import { loadGlobeGeometry, onGlobeProgress } from './globe-loader'
 import { GlobeLoading } from './globe-loading'
@@ -731,67 +730,57 @@ export function GlobeViewer({ selectedCountries, countryColors = {}, onCountryCl
 
       {/* Globe Controls */}
       <div className="absolute z-10 bottom-24 left-3 md:bottom-6 md:left-6 flex flex-col gap-2">
-        <IconTooltip side="right" label={isRotating ? "Pause rotation (Space)" : "Resume rotation (Space)"}>
-          <Button
-            variant="outline"
-            size="icon"
-            className="h-12 w-12 md:h-10 md:w-10 bg-card/90 hover:bg-accent border-border shadow-lg"
-            onClick={handleToggleRotation}
-            aria-label={isRotating ? "Pause rotation (Space)" : "Resume rotation (Space)"}
-          >
-            {isRotating ? (
-              <Pause className="h-5 w-5 md:h-4 md:w-4 text-foreground/80" />
-            ) : (
-              <Play className="h-5 w-5 md:h-4 md:w-4 text-foreground/80" />
-            )}
-          </Button>
-        </IconTooltip>
-        <IconTooltip side="right" label={showLabels ? 'Hide country names' : 'Show country names'}>
-          <Button
-            variant="outline"
-            size="icon"
-            className={`h-12 w-12 md:h-10 md:w-10 hover:bg-accent border-border shadow-lg ${showLabels ? 'bg-blue-600/90 hover:bg-blue-600 text-white' : 'bg-card/90'}`}
-            onClick={handleToggleLabels}
-            aria-label={showLabels ? 'Hide country names' : 'Show country names'}
-            aria-pressed={showLabels}
-          >
-            <Tag className={`h-5 w-5 md:h-4 md:w-4 ${showLabels ? 'text-white' : 'text-foreground/80'}`} />
-          </Button>
-        </IconTooltip>
+        <Button
+          variant="outline"
+          size="icon"
+          className="h-12 w-12 md:h-10 md:w-10 bg-card/90 hover:bg-accent border-border shadow-lg"
+          onClick={handleToggleRotation}
+          title={isRotating ? "Pause rotation (Space)" : "Resume rotation (Space)"}
+        >
+          {isRotating ? (
+            <Pause className="h-5 w-5 md:h-4 md:w-4 text-foreground/80" />
+          ) : (
+            <Play className="h-5 w-5 md:h-4 md:w-4 text-foreground/80" />
+          )}
+        </Button>
+        <Button
+          variant="outline"
+          size="icon"
+          className={`h-12 w-12 md:h-10 md:w-10 hover:bg-accent border-border shadow-lg ${showLabels ? 'bg-blue-600/90 hover:bg-blue-600 text-white' : 'bg-card/90'}`}
+          onClick={handleToggleLabels}
+          title={showLabels ? 'Hide country names' : 'Show country names'}
+          aria-pressed={showLabels}
+        >
+          <Tag className={`h-5 w-5 md:h-4 md:w-4 ${showLabels ? 'text-white' : 'text-foreground/80'}`} />
+        </Button>
         <div className="hidden md:block h-px bg-muted-foreground/40 mx-2" />
-        <IconTooltip side="right" label="Zoom in">
-          <Button
-            variant="outline"
-            size="icon"
-            className="hidden md:inline-flex h-10 w-10 bg-card/90 hover:bg-accent border-border shadow-lg"
-            onClick={handleZoomIn}
-            aria-label="Zoom in"
-          >
-            <Plus className="h-5 w-5 text-foreground/80" />
-          </Button>
-        </IconTooltip>
-        <IconTooltip side="right" label="Zoom out">
-          <Button
-            variant="outline"
-            size="icon"
-            className="hidden md:inline-flex h-10 w-10 bg-card/90 hover:bg-accent border-border shadow-lg"
-            onClick={handleZoomOut}
-            aria-label="Zoom out"
-          >
-            <Minus className="h-5 w-5 text-foreground/80" />
-          </Button>
-        </IconTooltip>
-        <IconTooltip side="right" label="Reset view">
-          <Button
-            variant="outline"
-            size="icon"
-            className="h-12 w-12 md:h-10 md:w-10 bg-card/90 hover:bg-accent border-border shadow-lg"
-            onClick={handleResetView}
-            aria-label="Reset view"
-          >
-            <RotateCcw className="h-5 w-5 md:h-4 md:w-4 text-foreground/80" />
-          </Button>
-        </IconTooltip>
+        <Button
+          variant="outline"
+          size="icon"
+          className="hidden md:inline-flex h-10 w-10 bg-card/90 hover:bg-accent border-border shadow-lg"
+          onClick={handleZoomIn}
+          title="Zoom in"
+        >
+          <Plus className="h-5 w-5 text-foreground/80" />
+        </Button>
+        <Button
+          variant="outline"
+          size="icon"
+          className="hidden md:inline-flex h-10 w-10 bg-card/90 hover:bg-accent border-border shadow-lg"
+          onClick={handleZoomOut}
+          title="Zoom out"
+        >
+          <Minus className="h-5 w-5 text-foreground/80" />
+        </Button>
+        <Button
+          variant="outline"
+          size="icon"
+          className="h-12 w-12 md:h-10 md:w-10 bg-card/90 hover:bg-accent border-border shadow-lg"
+          onClick={handleResetView}
+          title="Reset view"
+        >
+          <RotateCcw className="h-5 w-5 md:h-4 md:w-4 text-foreground/80" />
+        </Button>
       </div>
     </div>
   )

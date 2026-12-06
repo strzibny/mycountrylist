@@ -5,7 +5,6 @@ import Link from 'next/link'
 import { AboutDialog } from '@/components/about-dialog'
 import { AccountMenuItems } from '@/components/account-menu-items'
 import { Button } from '@/components/ui/button'
-import { IconTooltip } from '@/components/ui/icon-tooltip'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
   DropdownMenu,
@@ -20,13 +19,13 @@ import { GroupFilter } from '@/components/globe/group-filter'
 import { CountryPanel } from '@/components/globe/country-panel'
 import { SavePromptDialog } from '@/components/globe/save-prompt-dialog'
 import { SidePanel, isDesktop, panelAfterPick } from '@/components/globe/side-panel'
-import { MobileNavMenu } from '@/components/mobile-nav-menu'
+import { MobileNavItems, MobileNavMenu } from '@/components/mobile-nav-menu'
 import { ShareLink } from '@/components/lists/share-link'
 import { AuthDialog } from '@/components/auth/auth-dialog'
 import { useUnsavedSelections } from '@/hooks/use-unsaved-selections'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
-import { Globe, ChevronRight, ChevronUp, X, LogOut, List, Plus, Trash2, ChevronLeft, Check, Pencil, Share2, MessageSquare, FileText, Search, Info } from 'lucide-react'
+import { Globe, ChevronRight, ChevronUp, X, LogOut, LogIn, List, Plus, Trash2, ChevronLeft, Check, Pencil, Share2, MessageSquare, FileText, Search, Info } from 'lucide-react'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
 import { CountryListWithCount, CountryListWithCountries, UnsavedCountrySelection, CountryGroup, DEFAULT_COLOR, GROUP_COLORS } from '@/types/database'
@@ -460,8 +459,15 @@ export default function Home() {
                   Public lists
                 </Button>
               </Link>
-              <MobileNavMenu onAbout={() => setShowAboutDialog(true)}>
-                {!user && (
+              {!user && (
+                <MobileNavMenu onAbout={() => setShowAboutDialog(true)}>
+                  <DropdownMenuItem
+                    className="cursor-pointer"
+                    onClick={() => { setAuthMode('signin'); setShowAuthDialog(true) }}
+                  >
+                    <LogIn className="mr-2 h-4 w-4" />
+                    Sign in
+                  </DropdownMenuItem>
                   <DropdownMenuItem
                     className="cursor-pointer"
                     onClick={() => { setAuthMode('signup'); setShowAuthDialog(true) }}
@@ -469,11 +475,10 @@ export default function Home() {
                     <Plus className="mr-2 h-4 w-4" />
                     Get started
                   </DropdownMenuItem>
-                )}
-              </MobileNavMenu>
+                </MobileNavMenu>
+              )}
               {user ? (
                 <>
-                  <IconTooltip label="My lists" narrowOnly>
                   <Button
                     variant="outline"
                     aria-label="My lists"
@@ -487,11 +492,9 @@ export default function Home() {
                     <List className="h-4 w-4 md:mr-2" />
                     <span className="hidden md:inline">My lists</span>
                   </Button>
-                  </IconTooltip>
                   <DropdownMenu>
-                    <IconTooltip label="Account">
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" aria-label="Account" className="relative h-9 w-9 rounded-full">
+                      <Button variant="ghost" className="relative h-9 w-9 rounded-full">
                         <Avatar className="h-9 w-9 border-2 border-white/20">
                           <AvatarImage src={profile?.avatar_url || undefined} alt={profile?.full_name || 'User'} />
                           <AvatarFallback className="bg-blue-600 text-white">
@@ -500,7 +503,6 @@ export default function Home() {
                         </Avatar>
                       </Button>
                     </DropdownMenuTrigger>
-                    </IconTooltip>
                     <DropdownMenuContent className="w-56" align="end">
                       <DropdownMenuLabel className="font-normal">
                         <div className="flex flex-col space-y-1">
@@ -509,6 +511,7 @@ export default function Home() {
                         </div>
                       </DropdownMenuLabel>
                       <DropdownMenuSeparator />
+                      <MobileNavItems onAbout={() => setShowAboutDialog(true)} />
                       <AccountMenuItems />
                       <DropdownMenuItem
                         className="cursor-pointer text-red-400 focus:text-red-400"
@@ -524,7 +527,7 @@ export default function Home() {
                 <>
                   <Button
                     variant="ghost"
-                    className="text-white hover:bg-gray-700 hover:text-white"
+                    className="hidden md:inline-flex text-white hover:bg-gray-700 hover:text-white"
                     onClick={() => { setAuthMode('signin'); setShowAuthDialog(true) }}
                   >
                     Sign in
