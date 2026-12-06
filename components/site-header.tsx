@@ -7,6 +7,7 @@ import { AboutDialog } from "@/components/about-dialog"
 import { MobileNavMenu } from "@/components/mobile-nav-menu"
 import { AccountMenuItems } from "@/components/account-menu-items"
 import { Button } from "@/components/ui/button"
+import { IconTooltip } from "@/components/ui/icon-tooltip"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
   DropdownMenu,
@@ -71,15 +72,18 @@ export function SiteHeader({ sticky = false }: { sticky?: boolean }) {
             <MobileNavMenu onAbout={() => setShowAboutDialog(true)} />
             {user ? (
               <>
+                <IconTooltip label="My lists" narrowOnly>
                 <Link href="/lists" aria-label="My lists">
                   <Button variant="outline" className="max-md:size-9 max-md:px-0 bg-white/10 border-transparent text-white hover:bg-gray-700 hover:text-white">
                     <Globe className="h-4 w-4 md:mr-1" />
                     <span className="hidden md:inline">My lists</span>
                   </Button>
                 </Link>
+                </IconTooltip>
                 <DropdownMenu>
+                  <IconTooltip label="Account">
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" className="relative h-9 w-9 rounded-full">
+                    <Button variant="ghost" aria-label="Account" className="relative h-9 w-9 rounded-full">
                       <Avatar className="h-9 w-9">
                         <AvatarImage src={profile?.avatar_url || undefined} alt={profile?.full_name || 'User'} />
                         <AvatarFallback className="bg-white/20 text-white">
@@ -88,6 +92,7 @@ export function SiteHeader({ sticky = false }: { sticky?: boolean }) {
                       </Avatar>
                     </Button>
                   </DropdownMenuTrigger>
+                  </IconTooltip>
                   <DropdownMenuContent className="w-56" align="end" forceMount>
                     <DropdownMenuLabel className="font-normal">
                       <div className="flex flex-col space-y-1">

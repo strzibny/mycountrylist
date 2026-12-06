@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { AboutDialog } from '@/components/about-dialog'
 import { AccountMenuItems } from '@/components/account-menu-items'
 import { Button } from '@/components/ui/button'
+import { IconTooltip } from '@/components/ui/icon-tooltip'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
   DropdownMenu,
@@ -472,6 +473,7 @@ export default function Home() {
               </MobileNavMenu>
               {user ? (
                 <>
+                  <IconTooltip label="My lists" narrowOnly>
                   <Button
                     variant="outline"
                     aria-label="My lists"
@@ -485,9 +487,11 @@ export default function Home() {
                     <List className="h-4 w-4 md:mr-2" />
                     <span className="hidden md:inline">My lists</span>
                   </Button>
+                  </IconTooltip>
                   <DropdownMenu>
+                    <IconTooltip label="Account">
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" className="relative h-9 w-9 rounded-full">
+                      <Button variant="ghost" aria-label="Account" className="relative h-9 w-9 rounded-full">
                         <Avatar className="h-9 w-9 border-2 border-white/20">
                           <AvatarImage src={profile?.avatar_url || undefined} alt={profile?.full_name || 'User'} />
                           <AvatarFallback className="bg-blue-600 text-white">
@@ -496,6 +500,7 @@ export default function Home() {
                         </Avatar>
                       </Button>
                     </DropdownMenuTrigger>
+                    </IconTooltip>
                     <DropdownMenuContent className="w-56" align="end">
                       <DropdownMenuLabel className="font-normal">
                         <div className="flex flex-col space-y-1">
@@ -640,7 +645,8 @@ export default function Home() {
               Create your country list
             </h2>
             <p className="text-foreground/80 text-sm">
-              <span className="md:hidden">Tap</span><span className="hidden md:inline">Click</span> on countries to select them, then save your list
+              <span className="md:hidden">Tap on countries to select them</span>
+              <span className="hidden md:inline">Click on countries to select them, then save your list</span>
             </p>
           </div>
         )}
