@@ -119,6 +119,14 @@
 }
 
 @layer base {
+  /* Phones: everything in Tailwind is sized in rem, so a bigger root font scales the
+     whole interface (text, buttons, spacing). Breakpoints are unaffected: media queries
+     resolve rem against the browser default, not this. */
+  @media (max-width: 47.99rem) {
+    html {
+      font-size: 112.5%;
+    }
+  }
   * {
     @apply border-border outline-ring/50;
   }

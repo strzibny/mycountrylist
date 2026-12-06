@@ -1,13 +1,66 @@
 "use client"
 
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
-import { Plus, Minus, RotateCcw, Pause, Play } from 'lucide-react'
+import { Plus, Minus, RotateCcw, Pause, Play, Tag } from 'lucide-react'
+import { geoArea, geoCentroid } from 'd3-geo'
 import { Button } from '@/components/ui/button'
 import { buildCountryMeshes, countryAt, toCartesian, type CountryMeshes, type GlobeGeometry } from './globe-geometry'
 import { loadGlobeGeometry, onGlobeProgress } from './globe-loader'
 import { GlobeLoading } from './globe-loading'
 import { GLOBE, colorForEntry, countriesWithSelectedRegions, type Palette } from './globe-theme'
 import { REGION_COUNTRIES, regionNoun } from '@/lib/regions'
+
+/** A name drawn on the globe in label mode. */
+interface MapLabel {
+  el: HTMLSpanElement
+  /** Point on the sphere (also its normal, scaled by the radius) */
+  x: number; y: number; z: number
+  /** Area of the label's polygon in steradians: bigger shows first and from further out */
+  area: number
+  width: number
+  /** Set for a region label (e.g. a US state): shown only while zoomed into `country` */
+  country: string | null
+  /** Country code of a country label (hidden while that country's regions are labeled) */
+  code: string
+}
+
+const LABEL_FONT_PX = 11
+const LABEL_HEIGHT = 14
+
+type Polygon = number[][][]
+const polygonsOfFeature = (f: GlobeGeometry['entries'][number]['feature']) =>
+  (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates) as Polygon[]
+
+/** Label anchors: the centroid of each area's largest polygon (so France sits in Europe, not off Guiana). */
+function labelAnchors(geometry: GlobeGeometry) {
+  const anchors: { text: string; lng: number; lat: number; area: number; country: string | null; code: string }[] = []
+  const regionTotals = new Map<string, number>()
+  for (const e of geometry.entries) {
+    let best: Polygon | null = null
+    let bestArea = 0
+    let total = 0
+    for (const coordinates of polygonsOfFeature(e.feature)) {
+      const a = geoArea({ type: 'Polygon', coordinates } as never)
+      total += a
+      if (a > bestArea) { bestArea = a; best = coordinates }
+    }
+    if (!best) continue
+    const [lng, lat] = geoCentroid({ type: 'Polygon', coordinates: best } as never)
+    if (e.region) {
+      anchors.push({ text: e.region.name, lng, lat, area: bestArea, country: e.code, code: e.code })
+      regionTotals.set(e.code, (regionTotals.get(e.code) ?? 0) + total)
+    } else {
+      anchors.push({ text: e.name, lng, lat, area: bestArea, country: null, code: e.code })
+    }
+  }
+  // Countries drawn as regions get one country label, at their focus point
+  for (const [code, area] of regionTotals) {
+    const focus = REGION_COUNTRIES[code]?.focus
+    const name = geometry.entries.find(e => e.code === code)?.name
+    if (focus && name) anchors.push({ text: name, lng: focus.lng, lat: focus.lat, area, country: null, code })
+  }
+  return anchors.sort((a, b) => b.area - a.area)
+}
 
 /** Interior region borders (US states) show while zoomed in, or when some regions are selected. */
 function updateRegionBorders(meshes: CountryMeshes, selected: Set<string>, focus: string | null) {
@@ -60,8 +113,21 @@ function paintEntries(
 }
 
 const DEFAULT_DISTANCE = 300
-const MIN_DISTANCE = 150
-const MAX_DISTANCE = 500
+const MIN_DISTANCE = 108 // 8 above the surface (radius 100)
+const MAX_DISTANCE = 800
+
+/** Drag speed at the default distance: touch drags turn the globe much less than mouse drags. */
+const ROTATE_SPEED = { mouse: 1, touch: 0.35 }
+const AUTO_ROTATE_SPEED = 0.5
+
+/**
+ * Altitude above the surface relative to the default view (1 at DEFAULT_DISTANCE).
+ * Drag and auto-rotate speeds scale with it, so a drag moves the map under the pointer
+ * at roughly the same pace whether zoomed out or close to the ground.
+ */
+function altitudeScale(distance: number) {
+  return Math.min(1.5, Math.max(0.03, (distance - GLOBE.radius) / (DEFAULT_DISTANCE - GLOBE.radius)))
+}
 
 /**
  * Performance notes (see globe-geometry.ts):
@@ -82,6 +148,7 @@ export function GlobeViewer({ selectedCountries, countryColors = {}, onCountryCl
   const [isRotating, setIsRotating] = useState(true)
   const [webGLSupported, setWebGLSupported] = useState(true)
   const [isReady, setIsReady] = useState(false)
+  const [showLabels, setShowLabels] = useState(false)
 
   // three.js objects live in refs; they're created in the init effect
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -93,6 +160,9 @@ export function GlobeViewer({ selectedCountries, countryColors = {}, onCountryCl
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const threeRef = useRef<any>(null)
   const meshesRef = useRef<CountryMeshes | null>(null)
+  const labelLayerRef = useRef<HTMLDivElement | null>(null)
+  const labelsRef = useRef<MapLabel[]>([])
+  const showLabelsRef = useRef(showLabels)
   const requestRenderRef = useRef<() => void>(() => {})
   const cameraAnimRef = useRef(0)
   // What the pointer is over: a country code ('US' = all its regions) or an entry key ('US-TX', 'FR')
@@ -116,6 +186,11 @@ export function GlobeViewer({ selectedCountries, countryColors = {}, onCountryCl
   useEffect(() => { isRotatingRef.current = isRotating }, [isRotating])
   useEffect(() => { readOnlyRef.current = readOnly }, [readOnly])
   useEffect(() => { selectedSetRef.current = selectedSet }, [selectedSet])
+  useEffect(() => {
+    showLabelsRef.current = showLabels
+    if (labelLayerRef.current) labelLayerRef.current.style.display = showLabels ? 'block' : 'none'
+    requestRenderRef.current()
+  }, [showLabels])
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time capability check
@@ -124,6 +199,7 @@ export function GlobeViewer({ selectedCountries, countryColors = {}, onCountryCl
     if (saved !== null) {
       setIsRotating(saved === 'true')
     }
+    setShowLabels(localStorage.getItem('globe-labels') === 'true')
   }, [])
 
   // Load the globe's geometry (downloaded and triangulated once per visit, see globe-loader)
@@ -161,7 +237,9 @@ export function GlobeViewer({ selectedCountries, countryColors = {}, onCountryCl
       container.appendChild(renderer.domElement)
 
       const scene = new THREE.Scene()
-      const camera = new THREE.PerspectiveCamera(75, width / height, 10, 3000) // near=10 (closest surface is 50 away) keeps depth precise enough for flat land
+      // near follows the altitude (see updateForDistance): far enough to keep depth precise
+      // for flat land, close enough not to clip the surface when zoomed right in
+      const camera = new THREE.PerspectiveCamera(75, width / height, 10, 3000)
       camera.position.z = DEFAULT_DISTANCE
       cameraRef.current = camera
 
@@ -239,12 +317,29 @@ export function GlobeViewer({ selectedCountries, countryColors = {}, onCountryCl
       // Controls
       const controls = new OrbitControls(camera, renderer.domElement)
       controls.autoRotate = isRotatingRef.current
-      controls.autoRotateSpeed = 0.5
+      controls.autoRotateSpeed = AUTO_ROTATE_SPEED
       controls.minDistance = MIN_DISTANCE
       controls.maxDistance = MAX_DISTANCE
       controls.enableDamping = true
       controls.enablePan = false
       controlsRef.current = controls
+
+      let pointerType: 'mouse' | 'touch' = 'mouse'
+      let lastDistance = -1
+      function updateForDistance(force = false) {
+        const distance = camera.position.length()
+        if (!force && distance === lastDistance) return
+        lastDistance = distance
+        const scale = altitudeScale(distance)
+        controls.rotateSpeed = ROTATE_SPEED[pointerType] * scale
+        controls.autoRotateSpeed = AUTO_ROTATE_SPEED * scale
+        const near = Math.min(10, Math.max(0.5, (distance - GLOBE.radius) * 0.5))
+        if (near !== camera.near) {
+          camera.near = near
+          camera.updateProjectionMatrix()
+        }
+      }
+      updateForDistance(true)
 
       // ---- render on demand. The rAF loop itself only runs while something moves
       // (auto-rotate, drag, damping) or a render is pending: an always-on rAF loop
@@ -256,7 +351,9 @@ export function GlobeViewer({ selectedCountries, countryColors = {}, onCountryCl
         const moved = controls.update() // true while rotating/damping; emits 'change'
         if (needsRender) {
           needsRender = false
+          updateForDistance()
           renderer.render(scene, camera)
+          updateLabels()
         }
         if (moved || controls.autoRotate || needsRender) schedule()
       }
@@ -268,6 +365,51 @@ export function GlobeViewer({ selectedCountries, countryColors = {}, onCountryCl
       controls.addEventListener('change', requestRender)
       controls.addEventListener('start', schedule)
       controls.addEventListener('start', () => cancelAnimationFrame(cameraAnimRef.current)) // user grabbed the globe mid-flight
+
+      // ---- labels: HTML spans placed over the canvas after each render. Back-facing
+      // ones and ones too small for the zoom are hidden; the rest are placed biggest
+      // country first, skipping any that would overlap one already placed.
+      const labelLayer = document.createElement('div')
+      labelLayer.style.cssText = 'position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:5'
+      labelLayer.style.display = showLabelsRef.current ? 'block' : 'none'
+      container.appendChild(labelLayer)
+      labelLayerRef.current = labelLayer
+      const projected = new THREE.Vector3()
+      function updateLabels() {
+        if (!showLabelsRef.current) return
+        const w = canvas.clientWidth, h = canvas.clientHeight
+        const distance = camera.position.length()
+        const R = GLOBE.radius
+        const cx = camera.position.x / distance, cy = camera.position.y / distance, cz = camera.position.z / distance
+        // Facing the camera, with a margin before the horizon (where names would squash)
+        const horizon = R / distance
+        const minDot = horizon + (1 - horizon) * 0.25
+        // Screen pixels per globe unit at the surface point nearest the camera
+        const pxPerUnit = h / (2 * Math.tan((camera.fov * Math.PI) / 360) * (distance - R))
+        const focus = focusRef.current
+        const placed: number[] = []
+        for (const label of labelsRef.current) {
+          let visible = label.country ? label.country === focus : label.code !== focus || !REGION_COUNTRIES[label.code]
+          if (visible) visible = (label.x * cx + label.y * cy + label.z * cz) / R > minDot
+          if (visible) visible = Math.sqrt(label.area) * R * pxPerUnit > 24
+          let sx = 0, sy = 0
+          if (visible) {
+            projected.set(label.x, label.y, label.z).project(camera)
+            sx = (projected.x + 1) / 2 * w - label.width / 2
+            sy = (1 - projected.y) / 2 * h - LABEL_HEIGHT / 2
+            for (let i = 0; i < placed.length && visible; i += 4) {
+              visible = sx + label.width + 2 < placed[i] || sx > placed[i + 2] + 2 || sy + LABEL_HEIGHT < placed[i + 1] || sy > placed[i + 3]
+            }
+          }
+          if (visible) {
+            placed.push(sx, sy, sx + label.width, sy + LABEL_HEIGHT)
+            label.el.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`
+            label.el.style.visibility = 'visible'
+          } else {
+            label.el.style.visibility = 'hidden'
+          }
+        }
+      }
 
       // ---- tooltip
       const tooltip = document.createElement('div')
@@ -357,7 +499,13 @@ export function GlobeViewer({ selectedCountries, countryColors = {}, onCountryCl
         tooltip.style.display = 'none'
       }
       let pointerDownPos = { x: 0, y: 0 }
-      const onPointerDown = (event: PointerEvent) => { pointerDownPos = { x: event.clientX, y: event.clientY } }
+      const onPointerDown = (event: PointerEvent) => {
+        pointerDownPos = { x: event.clientX, y: event.clientY }
+        // Read by OrbitControls on each move, so setting it here applies to this drag
+        pointerType = event.pointerType === 'mouse' ? 'mouse' : 'touch'
+        controls.dampingFactor = pointerType === 'touch' ? 0.12 : 0.05 // shorter glide after a flick
+        updateForDistance(true)
+      }
       const onClick = (event: MouseEvent) => {
         if (readOnlyRef.current) return
         const dx = event.clientX - pointerDownPos.x
@@ -415,6 +563,9 @@ export function GlobeViewer({ selectedCountries, countryColors = {}, onCountryCl
         renderer.dispose()
         canvas.remove()
         tooltip.remove()
+        labelLayer.remove()
+        labelLayerRef.current = null
+        labelsRef.current = []
       }
     }
 
@@ -435,6 +586,20 @@ export function GlobeViewer({ selectedCountries, countryColors = {}, onCountryCl
       if (cancelled || !sceneGroupRef.current) { meshes.dispose(); return }
       meshesRef.current = meshes
       group.add(meshes.land, meshes.borders, meshes.regionBorders)
+      const layer = labelLayerRef.current
+      if (layer) {
+        labelsRef.current = labelAnchors(geometry).map((a) => {
+          const el = document.createElement('span')
+          el.textContent = a.text
+          el.style.cssText = `position:absolute;left:0;top:0;white-space:nowrap;font-size:${LABEL_FONT_PX}px;line-height:${LABEL_HEIGHT}px;` +
+            'color:rgba(255,255,255,0.92);text-shadow:0 0 3px #000,0 0 2px #000;visibility:hidden;will-change:transform'
+          layer.appendChild(el)
+          const [x, y, z] = toCartesian(a.lng, a.lat, GLOBE.radius)
+          return { el, x, y, z, area: a.area, width: a.text.length * 6.5, country: a.country, code: a.code }
+        })
+        // Measure after all are in the page: one layout, not one per label (0 while the layer is hidden)
+        for (const label of labelsRef.current) label.width = label.el.offsetWidth || label.width
+      }
       updateRegionBorders(meshes, selectedSetRef.current, focusRef.current)
       paintEntries(meshes, meshes.entries.map(e => e.key), selectedSetRef.current, countryColorsRef.current, null)
       requestRenderRef.current()
@@ -512,6 +677,13 @@ export function GlobeViewer({ selectedCountries, countryColors = {}, onCountryCl
     })
   }, [])
 
+  const handleToggleLabels = useCallback(() => {
+    setShowLabels(prev => {
+      localStorage.setItem('globe-labels', String(!prev))
+      return !prev
+    })
+  }, [])
+
   // Toggle rotation with spacebar
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -556,19 +728,29 @@ export function GlobeViewer({ selectedCountries, countryColors = {}, onCountryCl
       <GlobeLoading progress={progress} done={isDrawn} />
 
       {/* Globe Controls */}
-      <div className="absolute bottom-24 left-3 md:bottom-6 md:left-6 flex flex-col gap-2">
+      <div className="absolute z-10 bottom-24 left-3 md:bottom-6 md:left-6 flex flex-col gap-2">
         <Button
           variant="outline"
           size="icon"
-          className="h-10 w-10 bg-card/90 hover:bg-accent border-border shadow-lg"
+          className="h-12 w-12 md:h-10 md:w-10 bg-card/90 hover:bg-accent border-border shadow-lg"
           onClick={handleToggleRotation}
           title={isRotating ? "Pause rotation (Space)" : "Resume rotation (Space)"}
         >
           {isRotating ? (
-            <Pause className="h-4 w-4 text-foreground/80" />
+            <Pause className="h-5 w-5 md:h-4 md:w-4 text-foreground/80" />
           ) : (
-            <Play className="h-4 w-4 text-foreground/80" />
+            <Play className="h-5 w-5 md:h-4 md:w-4 text-foreground/80" />
           )}
+        </Button>
+        <Button
+          variant="outline"
+          size="icon"
+          className={`h-12 w-12 md:h-10 md:w-10 hover:bg-accent border-border shadow-lg ${showLabels ? 'bg-blue-600/90 hover:bg-blue-600 text-white' : 'bg-card/90'}`}
+          onClick={handleToggleLabels}
+          title={showLabels ? 'Hide country names' : 'Show country names'}
+          aria-pressed={showLabels}
+        >
+          <Tag className={`h-5 w-5 md:h-4 md:w-4 ${showLabels ? 'text-white' : 'text-foreground/80'}`} />
         </Button>
         <div className="hidden md:block h-px bg-muted-foreground/40 mx-2" />
         <Button
@@ -592,11 +774,11 @@ export function GlobeViewer({ selectedCountries, countryColors = {}, onCountryCl
         <Button
           variant="outline"
           size="icon"
-          className="h-10 w-10 bg-card/90 hover:bg-accent border-border shadow-lg"
+          className="h-12 w-12 md:h-10 md:w-10 bg-card/90 hover:bg-accent border-border shadow-lg"
           onClick={handleResetView}
           title="Reset view"
         >
-          <RotateCcw className="h-4 w-4 text-foreground/80" />
+          <RotateCcw className="h-5 w-5 md:h-4 md:w-4 text-foreground/80" />
         </Button>
       </div>
     </div>
