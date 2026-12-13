@@ -24,11 +24,13 @@ export const GLOBE = {
   ambientLight: 1.7,
   sunLight: 1.5,
 
-  // Land vertices sit exactly on the sphere (radius). Its flat triangles dip up to ~0.2
-  // below it between vertices, so the ocean sphere sits a bit lower: under a pixel at
-  // the globe's edge, so no visible elevation.
-  oceanRadius: 0.995,
-  borderAltitude: 0.002,        // lines have no thickness, so this never reads as elevation
+  // Land vertices sit exactly on the sphere (radius). Its flat triangles dip up to ~0.015
+  // below it between vertices (1° cells, see globe-geometry), so the ocean sphere sits a
+  // bit lower. Borders lie on the surface too: the land writes no depth, so it can't
+  // hide them. Any height between fill and borders shows when zoomed right in (a few
+  // units above the surface), as fill shifted off its borders.
+  oceanRadius: 0.998,
+  borderAltitude: 0,
 
   // An area in several groups is striped in their colors, diagonally in lng/lat.
   // 240 stripes around the globe (360 / 1.5) divides by 1-6 and 8 colors, so the

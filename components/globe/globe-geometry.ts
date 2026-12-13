@@ -59,12 +59,14 @@ function toLngLat(x: number, y: number, z: number): [number, number] {
 
 // ---------------------------------------------------------------- triangulation
 // Countries are cut into GRID-degree cells and each piece is triangulated exactly
-// (earcut). Small pieces keep every flat triangle close to the sphere, and the
+// (earcut). Small pieces keep every flat triangle close to the sphere (1° cells dip
+// at most ~0.015 below it, invisible even fully zoomed in), and their edges bend every
+// degree like the border lines do (pushSegment), so fill and borders line up. The
 // triangulation never drops area (the old Delaunay-based one left holes that looked
 // like lakes). Cut points on shared cell edges are computed identically on both
 // sides, so neighbouring pieces meet without cracks.
 
-const GRID = 5
+const GRID = 1
 
 type Pt = [number, number]
 
@@ -391,12 +393,18 @@ export async function buildCountryMeshes(geometry: GlobeGeometry): Promise<Count
     landGeometry,
     // Unlit, so countries show their exact color (lighting pushed red toward orange).
     // DoubleSide: earcut's winding isn't consistent; the far side is hidden by the ocean.
+    // No depth writes: countries never overlap, and the ocean drawn before (renderOrder)
+    // already hides the far side. So borders can lie exactly on the surface, level with
+    // the fill, instead of floating above it, which shows as fill shifted off its
+    // borders when zoomed right in.
     new THREE.ShaderMaterial({
       ...LAND_SHADER,
       uniforms: { palette: { value: palette }, stripeWidth: { value: GLOBE.stripeWidthDegrees } },
       side: THREE.DoubleSide,
+      depthWrite: false,
     }),
   )
+  land.renderOrder = 1 // after the ocean
 
   const borderGeometry = new THREE.BufferGeometry()
   borderGeometry.setAttribute('position', new THREE.BufferAttribute(geometry.borders, 3))
