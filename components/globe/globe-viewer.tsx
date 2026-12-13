@@ -18,8 +18,10 @@ interface MapLabel {
   /** Area of the label's polygon in steradians: bigger shows first and from further out */
   area: number
   width: number
-  /** Set for a region label (e.g. a US state): shown only while zoomed into `country` */
+  /** Set for a region label (e.g. a US state): shown while zoomed into `country`, or when selected */
   country: string | null
+  /** Entry key: the region code for a region label ('US-TX') */
+  key: string
   /** Country code of a country label (hidden while that country's regions are labeled) */
   code: string
 }
@@ -33,7 +35,7 @@ const polygonsOfFeature = (f: GlobeGeometry['entries'][number]['feature']) =>
 
 /** Label anchors: the centroid of each area's largest polygon (so France sits in Europe, not off Guiana). */
 function labelAnchors(geometry: GlobeGeometry) {
-  const anchors: { text: string; lng: number; lat: number; area: number; country: string | null; code: string }[] = []
+  const anchors: { text: string; lng: number; lat: number; area: number; country: string | null; code: string; key: string }[] = []
   const regionTotals = new Map<string, number>()
   for (const e of geometry.entries) {
     let best: Polygon | null = null
@@ -47,17 +49,17 @@ function labelAnchors(geometry: GlobeGeometry) {
     if (!best) continue
     const [lng, lat] = geoCentroid({ type: 'Polygon', coordinates: best } as never)
     if (e.region) {
-      anchors.push({ text: e.region.name, lng, lat, area: bestArea, country: e.code, code: e.code })
+      anchors.push({ text: e.region.name, lng, lat, area: bestArea, country: e.code, code: e.code, key: e.key })
       regionTotals.set(e.code, (regionTotals.get(e.code) ?? 0) + total)
     } else {
-      anchors.push({ text: e.name, lng, lat, area: bestArea, country: null, code: e.code })
+      anchors.push({ text: e.name, lng, lat, area: bestArea, country: null, code: e.code, key: e.key })
     }
   }
   // Countries drawn as regions get one country label, at their focus point
   for (const [code, area] of regionTotals) {
     const focus = REGION_COUNTRIES[code]?.focus
     const name = geometry.entries.find(e => e.code === code)?.name
-    if (focus && name) anchors.push({ text: name, lng: focus.lng, lat: focus.lat, area, country: null, code })
+    if (focus && name) anchors.push({ text: name, lng: focus.lng, lat: focus.lat, area, country: null, code, key: code })
   }
   return anchors.sort((a, b) => b.area - a.area)
 }
@@ -387,9 +389,21 @@ export function GlobeViewer({ selectedCountries, countryColors = {}, onCountryCl
         // Screen pixels per globe unit at the surface point nearest the camera
         const pxPerUnit = h / (2 * Math.tan((camera.fov * Math.PI) / 360) * (distance - R))
         const focus = focusRef.current
+        const selected = selectedSetRef.current
         const placed: number[] = []
-        for (const label of labelsRef.current) {
-          let visible = label.country ? label.country === focus : label.code !== focus || !REGION_COUNTRIES[label.code]
+        // Picked regions (e.g. states on a public list) are placed first, so their country's
+        // bigger label can't crowd them out; then everything else, biggest first
+        const isPickedRegion = (label: MapLabel) => !!label.country && selected.has(label.key)
+        const ordered = [
+          ...labelsRef.current.filter(isPickedRegion),
+          ...labelsRef.current.filter(label => !isPickedRegion(label)),
+        ]
+        for (const label of ordered) {
+          // Regions (US states): all of them while zoomed into their country, else the selected ones
+          // (e.g. a public list with some states picked), next to their country's own label
+          let visible = label.country
+            ? label.country === focus || selected.has(label.key)
+            : label.code !== focus || !REGION_COUNTRIES[label.code]
           if (visible) visible = (label.x * cx + label.y * cy + label.z * cz) / R > minDot
           if (visible) visible = Math.sqrt(label.area) * R * pxPerUnit > 24
           let sx = 0, sy = 0
@@ -596,7 +610,7 @@ export function GlobeViewer({ selectedCountries, countryColors = {}, onCountryCl
             'color:rgba(255,255,255,0.92);text-shadow:0 0 3px #000,0 0 2px #000;visibility:hidden;will-change:transform'
           layer.appendChild(el)
           const [x, y, z] = toCartesian(a.lng, a.lat, GLOBE.radius)
-          return { el, x, y, z, area: a.area, width: a.text.length * 6.5, country: a.country, code: a.code }
+          return { el, x, y, z, area: a.area, width: a.text.length * 6.5, country: a.country, code: a.code, key: a.key }
         })
         // Measure after all are in the page: one layout, not one per label (0 while the layer is hidden)
         for (const label of labelsRef.current) label.width = label.el.offsetWidth || label.width
