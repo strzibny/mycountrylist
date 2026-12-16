@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import type { PublicList } from '@/lib/lists'
 import { countCountries } from '@/lib/regions'
 import { globeColors } from '@/lib/selections'
+import { CARD_VERSION } from '@/lib/seo'
 
 /** What a list's card shows: its name, count, owner, map colors and the groups in use. */
 export function listCover(list: PublicList) {
@@ -25,9 +26,9 @@ export function listCover(list: PublicList) {
 }
 
 /**
- * Short hash of everything the card draws. It goes in the image's URL, so when a list changes
+ * Short hash of everything the card draws (and the cards' design version). It goes in the image's URL, so when a list changes
  * its card gets a new URL and sites that cache images by URL (Facebook, LinkedIn, X) fetch it again.
  */
 export function coverVersion(list: PublicList) {
-  return createHash('sha256').update(JSON.stringify(listCover(list))).digest('base64url').slice(0, 10)
+  return createHash('sha256').update(JSON.stringify([CARD_VERSION, listCover(list)])).digest('base64url').slice(0, 10)
 }

@@ -25,7 +25,7 @@ import { AuthDialog } from '@/components/auth/auth-dialog'
 import { useUnsavedSelections } from '@/hooks/use-unsaved-selections'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
-import { Globe, ChevronRight, ChevronUp, X, LogOut, LogIn, List, Plus, Trash2, ChevronLeft, Check, Pencil, Share2, MessageSquare, FileText, Search, Info } from 'lucide-react'
+import { ChevronRight, ChevronUp, X, LogOut, LogIn, List, Plus, Trash2, ChevronLeft, Check, Pencil, Share2, MessageSquare, FileText, Search, Info } from 'lucide-react'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
 import { CountryListWithCount, CountryListWithCountries, UnsavedCountrySelection, CountryGroup, DEFAULT_COLOR, GROUP_COLORS } from '@/types/database'
@@ -45,6 +45,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Logo } from '@/components/logo'
 
 type PanelView = 'none' | 'selection' | 'lists' | 'list-detail'
 
@@ -428,9 +429,7 @@ export default function Home() {
         <div className="flex h-16 items-center justify-between gap-2 px-4 md:px-6">
             <div className="pt-2 min-w-0">
               <Link href="/" className="flex items-center gap-2">
-                <div className="h-8 w-8 shrink-0 rounded-lg bg-blue-600 flex items-center justify-center">
-                  <Globe className="h-4 w-4 text-white" />
-                </div>
+                <Logo />
                 <span className="text-lg md:text-xl font-semibold text-white truncate">
                   MyCountryList
                 </span>

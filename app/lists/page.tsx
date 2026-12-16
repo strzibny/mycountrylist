@@ -19,6 +19,7 @@ import {
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { CountryListWithCount } from '@/types/database'
+import { Logo } from '@/components/logo'
 
 export default function ListsPage() {
   const { profile, signOut } = useAuth()
@@ -81,9 +82,7 @@ export default function ListsPage() {
         <div className="flex h-16 items-center justify-between px-6">
           <div className="pt-2">
             <Link href="/" className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-lg bg-blue-600 flex items-center justify-center">
-                <Globe className="h-4 w-4 text-white" />
-              </div>
+              <Logo />
               <span className="text-xl font-semibold text-white">
                 MyCountryList
               </span>

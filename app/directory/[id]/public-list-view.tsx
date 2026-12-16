@@ -24,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useAuth } from '@/hooks/use-auth'
+import { Logo } from '@/components/logo'
 
 interface ListCountry {
   id: string
@@ -78,9 +79,7 @@ export function PublicListView({ list }: { list: SharedList }) {
         <div className="flex h-16 items-center justify-between gap-2 px-4 md:px-6">
           <div className="pt-2 min-w-0">
             <Link href="/" className="flex items-center gap-2">
-              <div className="h-8 w-8 shrink-0 rounded-lg bg-blue-600 flex items-center justify-center">
-                <Globe className="h-4 w-4 text-white" />
-              </div>
+              <Logo />
               <span className="text-lg md:text-xl font-semibold text-white truncate">
                 MyCountryList
               </span>

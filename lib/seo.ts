@@ -16,9 +16,16 @@ export interface SeoImage {
   alt: string
 }
 
+/**
+ * Bump when the social cards' design changes (e.g. the logo). It goes in the cards' URLs, so
+ * sites that cache previews by URL (Facebook, LinkedIn, X) fetch the new picture. Bump the
+ * "Card design" line in app/opengraph-image.tsx with it: og:image takes its URL from that file.
+ */
+export const CARD_VERSION = 2
+
 // The site-wide card (app/opengraph-image.tsx); list pages pass their own
 const defaultImage: SeoImage = {
-  url: '/opengraph-image',
+  url: `/opengraph-image?v=${CARD_VERSION}`,
   ...OG_SIZE,
   alt: `${SITE_NAME}: build your country list on an interactive 3D globe`,
 }

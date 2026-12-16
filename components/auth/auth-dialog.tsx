@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { GoogleSignInButton } from '@/components/auth/google-sign-in-button'
+import { Logo } from '@/components/logo'
 
 interface AuthDialogProps {
   open: boolean
@@ -23,9 +24,7 @@ export function AuthDialog({ open, onOpenChange, mode }: AuthDialogProps) {
       <DialogContent className="sm:max-w-md">
         <DialogHeader className="text-center">
           <div className="flex items-center justify-center gap-2 mb-4">
-            <div className="h-10 w-10 rounded-lg bg-blue-600 flex items-center justify-center">
-              <span className="text-white font-bold text-lg">S</span>
-            </div>
+            <Logo className="h-10 w-10" />
           </div>
           <DialogTitle className="text-2xl">
             {isSignIn ? 'Welcome back' : 'Create an account'}

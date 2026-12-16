@@ -3,6 +3,7 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button"
 import Link from "next/link"
+import { Logo } from "@/components/logo"
 
 export default function RegisterPage() {
   return (
@@ -10,9 +11,7 @@ export default function RegisterPage() {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="flex items-center justify-center gap-2 mb-4">
-            <div className="h-10 w-10 rounded-lg bg-blue-600 flex items-center justify-center">
-              <span className="text-white font-bold text-lg">S</span>
-            </div>
+            <Logo className="h-10 w-10" />
           </div>
           <CardTitle className="text-2xl">Create an account</CardTitle>
           <CardDescription>

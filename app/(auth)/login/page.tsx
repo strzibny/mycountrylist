@@ -5,6 +5,7 @@ import { GoogleSignInButton } from "@/components/auth/google-sign-in-button"
 import Link from "next/link"
 import { Suspense } from "react"
 import { SignInError } from "@/components/auth/sign-in-error"
+import { Logo } from "@/components/logo"
 
 export default function LoginPage() {
   return (
@@ -12,9 +13,7 @@ export default function LoginPage() {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="flex items-center justify-center gap-2 mb-4">
-            <div className="h-10 w-10 rounded-lg bg-blue-600 flex items-center justify-center">
-              <span className="text-white font-bold text-lg">S</span>
-            </div>
+            <Logo className="h-10 w-10" />
           </div>
           <CardTitle className="text-2xl">Welcome back</CardTitle>
           <CardDescription>

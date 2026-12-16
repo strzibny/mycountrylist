@@ -1,9 +1,10 @@
 "use client"
 
 import Link from "next/link"
-import { Code, Globe, KeyRound, Share2 } from "lucide-react"
+import { Code, KeyRound, Share2 } from "lucide-react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { useOpenSettings } from "@/components/settings/settings-provider"
+import { Logo } from "@/components/logo"
 
 export function AboutDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const openSettings = useOpenSettings()
@@ -12,9 +13,7 @@ export function AboutDialog({ open, onOpenChange }: { open: boolean; onOpenChang
       <DialogContent className="max-w-md max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-lg bg-blue-600 flex items-center justify-center">
-              <Globe className="h-4 w-4 text-white" />
-            </div>
+            <Logo />
             MyCountryList
           </DialogTitle>
         </DialogHeader>

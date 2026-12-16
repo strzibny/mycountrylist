@@ -33,26 +33,17 @@ function shorten(text: string, max: number) {
   return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,.;:–-]+$/, '')}…`
 }
 
+let logo: string | null = null
+function logoDataUri() {
+  logo ??= `data:image/svg+xml;base64,${readFileSync(join(process.cwd(), 'public/logo.svg')).toString('base64')}`
+  return logo
+}
+
 function Brand({ size = 30 }: { size?: number }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-      <div
-        style={{
-          width: size * 1.55,
-          height: size * 1.55,
-          borderRadius: size * 0.42,
-          background: '#2563eb',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <svg width={size * 0.85} height={size * 0.85} viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="12" cy="12" r="10" />
-          <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
-          <path d="M2 12h20" />
-        </svg>
-      </div>
+      {/* eslint-disable-next-line @next/next/no-img-element -- Satori renders plain img */}
+      <img src={logoDataUri()} width={size * 1.55} height={size * 1.55} alt="" />
       <div style={{ fontSize: size, fontWeight: 700 }}>{SITE_NAME}</div>
     </div>
   )
