@@ -6,7 +6,8 @@ import { EditProfileButton } from '@/components/profile/edit-profile-button'
 import { SiteHeader } from '@/components/site-header'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { getPublicProfile, profileLists } from '@/lib/profiles'
-import { noIndex, pageMetadata } from '@/lib/seo'
+import { profileCover, profileCoverPath } from '@/lib/og/profile-cover'
+import { noIndex, OG_SIZE, pageMetadata, SITE_NAME } from '@/lib/seo'
 import { getCurrentUser } from '@/lib/session'
 import { listPath, profilePath } from '@/lib/usernames'
 
@@ -23,6 +24,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title: `${profile.full_name} (@${profile.username})`,
       description: `${count} country ${count === 1 ? 'list' : 'lists'} by ${profile.full_name}, on an interactive 3D globe.`,
       path: profilePath(profile.username),
+      image: {
+        url: profileCoverPath(profile.username, profileCover(profile)),
+        ...OG_SIZE,
+        alt: `${profile.full_name} on ${SITE_NAME}: their country lists on a map`,
+      },
     }),
     // Nothing to show yet: keep it out of search results
     ...(count === 0 ? noIndex : {}),

@@ -70,16 +70,60 @@ function render(element: React.ReactElement, headers?: Record<string, string>) {
 /** Panel on the left holding the text; the map's focus box starts where it fades out. */
 const PANEL = 560
 
+export interface CardAvatar {
+  /** The picture as a data URI (see avatarDataUri); null shows the initials */
+  src: string | null
+  name: string
+}
+
+const initials = (name: string) => name.split(/\s+/).map((part) => part[0]).join('').toUpperCase().slice(0, 2)
+
+function AvatarBadge({ src, name }: CardAvatar) {
+  const size = 112
+  const style = { width: size, height: size, borderRadius: size, border: '4px solid rgba(255,255,255,0.9)' }
+  return src ? (
+    // eslint-disable-next-line @next/next/no-img-element -- Satori renders plain img
+    <img src={src} width={size} height={size} alt="" style={{ ...style, objectFit: 'cover' }} />
+  ) : (
+    <div style={{ ...style, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#2563EB', fontSize: 44, fontWeight: 700 }}>
+      {initials(name)}
+    </div>
+  )
+}
+
+const AVATAR_TYPES = /^image\/(png|jpeg|gif|webp)$/
+const AVATAR_MAX_BYTES = 2_000_000
+
+/**
+ * A profile picture (e.g. from Google) as a data URI for a card, or null when it can't be had
+ * quickly: the card then shows initials rather than failing or hanging.
+ */
+export async function avatarDataUri(url: string | null): Promise<string | null> {
+  if (!url?.startsWith('https://')) return null
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(3000), redirect: 'follow' })
+    const type = response.headers.get('content-type')?.split(';')[0].trim() ?? ''
+    if (!response.ok || !AVATAR_TYPES.test(type)) return null
+    const data = Buffer.from(await response.arrayBuffer())
+    if (data.length > AVATAR_MAX_BYTES) return null
+    return `data:${type};base64,${data.toString('base64')}`
+  } catch {
+    return null
+  }
+}
+
 interface ListCardProps {
   title: string
   subtitle: string
   colors: Record<string, string>
   legend?: LegendItem[]
+  /** A person's picture above the title (profile cards) */
+  avatar?: CardAvatar
   /** Response headers, e.g. how long the image may be cached */
   headers?: Record<string, string>
 }
 
-export function listCard({ title, subtitle, colors, legend = [], headers }: ListCardProps) {
+export function listCard({ title, subtitle, colors, legend = [], avatar, headers }: ListCardProps) {
   const titleText = shorten(title, 60)
   const map = listMapDataUri(colors, { width: W, height: H, focus: [[PANEL, 60], [W - 50, H - 60]] })
   // Zoomed in, the countries sit right of the panel: fade the left. The whole world fills the
@@ -116,6 +160,7 @@ export function listCard({ title, subtitle, colors, legend = [], headers }: List
       >
         <Brand />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          {avatar && <AvatarBadge {...avatar} />}
           <div style={{ fontSize: titleText.length > 40 ? 48 : titleText.length > 22 ? 56 : 68, fontWeight: 700, lineHeight: 1.05, letterSpacing: -1.5 }}>
             {titleText}
           </div>

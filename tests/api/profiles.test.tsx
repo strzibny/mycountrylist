@@ -1,13 +1,17 @@
 import { randomUUID } from 'node:crypto'
 import { isValidElement, type ReactElement, type ReactNode } from 'react'
-import { describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import * as profileRoute from '@/app/api/auth/profile/route'
 import DirectoryListPage from '@/app/directory/[id]/page'
 import { PublicListView } from '@/app/directory/[id]/public-list-view'
 import ProfilePage, { generateMetadata as profileMetadata } from '@/app/u/[username]/page'
 import ProfileListPage, { generateMetadata as listMetadata } from '@/app/u/[username]/[slug]/page'
 import { ListTile } from '@/components/directory/list-tile'
+import * as profileCardRoute from '@/app/og/profile/[username]/route'
 import { get, run } from '@/lib/db'
+import { avatarDataUri } from '@/lib/og/card'
+import { profileCover } from '@/lib/og/profile-cover'
+import { getPublicProfile } from '@/lib/profiles'
 import { parseSlug, parseUsername, slugify } from '@/lib/usernames'
 import { call, client, createList, createUser } from '../helpers/api'
 import { requestHeaders } from '../helpers/request'
@@ -221,5 +225,58 @@ describe('profile and list pages', () => {
     const empty = await user(unique())
     const emptyMeta = await profileMetadata({ params: Promise.resolve({ username: get<{ username: string }>('SELECT username FROM profiles WHERE id = ?', empty.id)!.username }) })
     expect(emptyMeta.robots).toMatchObject({ index: false })
+  })
+
+  test('a profile has its own card, outside /u/ (which robots.txt blocks), whose URL changes with what it shows', async () => {
+    const o = await owner()
+    const meta = await profileMetadata({ params: Promise.resolve({ username: o.username }) })
+    const image = () => (meta.openGraph?.images as { url: string }[])[0].url
+    expect(image()).toMatch(new RegExp(`^/og/profile/${o.username}\\?v=[\\w-]{10}$`))
+    expect((meta.twitter?.images as { url: string }[])[0].url).toBe(image())
+
+    const before = image()
+    const asia = await createList(o.api, { name: 'Asia', countries: [{ country_code: 'JP', country_name: 'Japan' }] })
+    await o.api.updateList(asia.id, { is_public: true, is_discoverable: true })
+    const after = await profileMetadata({ params: Promise.resolve({ username: o.username }) })
+    expect((after.openGraph?.images as { url: string }[])[0].url).not.toBe(before)
+  })
+
+  test('the card shows the name, counts and the discoverable lists\' countries only', async () => {
+    const o = await owner()
+    await o.api.updateList(o.linkOnly.id, { countries: [{ country_code: 'JP', country_name: 'Japan' }] })
+    const cover = profileCover(getPublicProfile(o.username)!)
+    expect(cover).toMatchObject({ title: 'Test user', subtitle: `@${o.username} · 1 list · 1 country` })
+    expect(Object.keys(cover.colors)).toEqual(['FR'])
+  })
+
+  test('the card route draws a PNG, for unknown usernames too', async () => {
+    const o = await owner()
+    const draw = (username: string) => profileCardRoute.GET(new Request('http://localhost/og'), { params: Promise.resolve({ username }) })
+    const response = await draw(o.username)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe('image/png')
+    expect((await draw(unique())).status).toBe(200)
+  })
+})
+
+describe('avatarDataUri', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const stub = (response: Response | Error) =>
+    vi.stubGlobal('fetch', vi.fn(async () => { if (response instanceof Error) throw response; return response }))
+
+  test('turns a picture into a data URI', async () => {
+    stub(new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/jpeg' } }))
+    expect(await avatarDataUri('https://example.test/a.jpg')).toBe('data:image/jpeg;base64,AQID')
+  })
+
+  test('gives null (initials) for no URL, plain http, errors, failures and non-images', async () => {
+    expect(await avatarDataUri(null)).toBeNull()
+    expect(await avatarDataUri('http://example.test/a.jpg')).toBeNull()
+    stub(new Error('timeout'))
+    expect(await avatarDataUri('https://example.test/a.jpg')).toBeNull()
+    stub(new Response('', { status: 404, headers: { 'content-type': 'image/png' } }))
+    expect(await avatarDataUri('https://example.test/a.jpg')).toBeNull()
+    stub(new Response('<svg/>', { headers: { 'content-type': 'image/svg+xml' } }))
+    expect(await avatarDataUri('https://example.test/a.svg')).toBeNull()
   })
 })
