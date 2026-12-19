@@ -171,6 +171,7 @@ Authorization: Bearer mcl_your_key
               ['id', 'string', 'UUID.'],
               ['user_id', 'string', 'Your user id.'],
               ['name', 'string', 'Name of the list.'],
+              ['slug', 'string | null', <>Last part of the list&apos;s public address, <Code>/@username/slug</Code> (once you&apos;ve chosen a username in Settings; until then it&apos;s <Code>/directory/:id</Code>). Unique among your lists. While the list isn&apos;t public it follows the list&apos;s name.</>],
               ['description', 'string | null', 'Optional description.'],
               ['groups', 'Group[]', 'Groups that countries can be sorted into, e.g. “Visited” and “Want to go”.'],
               ['is_public', 'boolean', 'Anyone with the link can view the list.'],
@@ -213,6 +214,7 @@ Authorization: Bearer mcl_your_key
             <Endpoint id="create-list" method="POST" path="/api/lists" title="Create a list">
               <Fields rows={[
                 ['name', 'string', 'Required, not blank.'],
+                ['slug', 'string', 'Optional: lower-case letters, numbers and single hyphens, up to 60 characters. Made from the name when left out. 409 if another of your lists uses it.'],
                 ['description', 'string', 'Optional.'],
                 ['groups', 'Group[]', 'Optional.'],
                 ['countries', 'object[]', <>Optional. Countries to add, with the same fields as <a href="#add-country" className="text-blue-400 hover:text-blue-300 hover:underline">adding a country</a>. Invalid entries and duplicates are skipped.</>],
@@ -243,6 +245,7 @@ curl -X POST ${BASE_URL}/api/lists \\
               <p>Send only the fields you want to change.</p>
               <Fields rows={[
                 ['name', 'string', 'New name. Can\'t be blank.'],
+                ['slug', 'string', 'New address for the list (see List). The old /@username/slug link stops working; /directory/:id keeps working. 409 if another of your lists uses it.'],
                 ['description', 'string | null', 'New description; empty or null clears it.'],
                 ['groups', 'Group[]', 'Replaces all groups. Each needs a unique id, a name and a hex color; countries follow a group\'s new color. A group that still has countries can\'t be removed (409): remove or move them first.'],
                 ['is_public', 'boolean', 'Share by link. Setting it to false also makes the list undiscoverable.'],

@@ -15,6 +15,7 @@ const row = (country_code: string, extra: Partial<PublicListCountry> = {}): Publ
 
 const list = (overrides: Partial<PublicList> = {}): PublicList => ({
   id: 'b7e2f9a4-0000-4000-8000-000000000001',
+  slug: 'balkans',
   name: 'Balkans',
   description: null,
   is_public: true,
@@ -26,6 +27,7 @@ const list = (overrides: Partial<PublicList> = {}): PublicList => ({
   created_at: '2026-01-01T00:00:00.000Z',
   updated_at: '2026-01-01T00:00:00.000Z',
   owner_name: 'Ana',
+  owner_username: null,
   countries: [row('HR', { group_id: 'g1', color: '#22c55e' }), row('SI')],
   ...overrides,
 })

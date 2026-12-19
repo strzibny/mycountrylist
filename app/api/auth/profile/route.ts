@@ -4,10 +4,12 @@ import { confirmsDeletion } from '@/lib/account'
 import { deleteAccount } from '@/lib/account-data'
 import { readJson } from '@/lib/api'
 import { auth } from '@/lib/auth'
-import { get, now } from '@/lib/db'
+import { db, get, now } from '@/lib/db'
+import { setUsername } from '@/lib/profiles'
+import { parseUsername } from '@/lib/usernames'
 import { getCurrentUser } from '@/lib/session'
 
-const PROFILE_COLUMNS = 'id, email, full_name, avatar_url, created_at, updated_at'
+const PROFILE_COLUMNS = 'id, email, username, full_name, avatar_url, created_at, updated_at'
 
 // GET /api/auth/profile - the signed-in user's profile
 export async function GET() {
@@ -24,7 +26,7 @@ export async function GET() {
   return NextResponse.json({ profile })
 }
 
-// PATCH /api/auth/profile - update name / avatar
+// PATCH /api/auth/profile - update name / avatar / username (null or "" removes the username)
 export async function PATCH(request: NextRequest) {
   const user = await getCurrentUser()
   if (!user) {
@@ -35,19 +37,37 @@ export async function PATCH(request: NextRequest) {
   if (body instanceof Response) return body
   const { full_name, avatar_url } = body
 
+  let username: string | null | undefined
+  if (body.username === null || body.username === '') username = null
+  else if (body.username !== undefined) {
+    const parsed = parseUsername(body.username)
+    if (parsed.error !== undefined) return NextResponse.json({ error: parsed.error }, { status: 400 })
+    username = parsed.username
+  }
+
   try {
-    const profile = get(
-      `UPDATE profiles
-          SET full_name  = CASE WHEN ? THEN ? ELSE full_name END,
-              avatar_url = CASE WHEN ? THEN ? ELSE avatar_url END,
-              updated_at = ?
-        WHERE id = ?
-        RETURNING ${PROFILE_COLUMNS}`,
-      full_name !== undefined ? 1 : 0, String(full_name ?? ''),
-      avatar_url !== undefined ? 1 : 0, avatar_url ?? null,
-      now(), user.id,
-    )
-    return NextResponse.json({ profile })
+    // The username (and the slugs it brings) and the other fields change together, or not at all
+    const update = db.transaction(() => {
+      if (username !== undefined) {
+        const { error } = setUsername(user.id, username)
+        if (error) return { error }
+      }
+      const profile = get(
+        `UPDATE profiles
+            SET full_name  = CASE WHEN ? THEN ? ELSE full_name END,
+                avatar_url = CASE WHEN ? THEN ? ELSE avatar_url END,
+                updated_at = ?
+          WHERE id = ?
+          RETURNING ${PROFILE_COLUMNS}`,
+        full_name !== undefined ? 1 : 0, String(full_name ?? ''),
+        avatar_url !== undefined ? 1 : 0, avatar_url ?? null,
+        now(), user.id,
+      )
+      return { profile }
+    })
+    const result = update()
+    if (result.error) return NextResponse.json({ error: result.error }, { status: 409 })
+    return NextResponse.json({ profile: result.profile })
   } catch (error) {
     console.error('Error updating profile:', error)
     return NextResponse.json({ error: 'Failed to update profile' }, { status: 500 })

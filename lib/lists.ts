@@ -130,6 +130,7 @@ export interface PublicListCountry {
 
 export interface PublicList {
   id: string
+  slug: string | null
   name: string
   description: string | null
   is_public: boolean
@@ -138,6 +139,7 @@ export interface PublicList {
   created_at: string
   updated_at: string
   owner_name: string
+  owner_username: string | null
   countries: PublicListCountry[]
 }
 
@@ -147,19 +149,29 @@ export interface PublicList {
  */
 export function getPublicList(id: string): PublicList | null {
   if (!isUuid(id)) return null
-  const row = get<ListRow>(
-    `SELECT l.id, l.name, l.description, l.is_public, l.is_discoverable, l.groups, l.created_at, l.updated_at,
-            coalesce(nullif(p.full_name, ''), 'Anonymous') AS owner_name
+  return loadPublicList('l.id = ?', id)
+}
+
+/** The public list at /@username/slug (both matched case-insensitively), or null. */
+export function getPublicListBySlug(username: string, slug: string): PublicList | null {
+  return loadPublicList('p.username = ? AND l.slug = ?', username.toLowerCase(), slug.toLowerCase())
+}
+
+function loadPublicList(where: string, ...params: string[]): PublicList | null {
+  const row = get<ListRow & { id: string }>(
+    `SELECT l.id, l.slug, l.name, l.description, l.is_public, l.is_discoverable, l.groups, l.created_at, l.updated_at,
+            coalesce(nullif(p.full_name, ''), p.username, 'Anonymous') AS owner_name,
+            p.username AS owner_username
        FROM country_lists l
-       LEFT JOIN profiles p ON p.id = l.user_id
-      WHERE l.id = ? AND l.is_public = 1 AND p.suspended_at IS NULL`,
-    id,
+       JOIN profiles p ON p.id = l.user_id
+      WHERE ${where} AND l.is_public = 1 AND p.suspended_at IS NULL`,
+    ...params,
   )
   if (!row) return null
   const countries = all<PublicListCountry>(
     `SELECT id, country_code, region_code, country_name, notes, color, group_id
        FROM list_countries WHERE list_id = ? ORDER BY created_at`,
-    id,
+    row.id,
   )
   return { ...(toList(row) as unknown as Omit<PublicList, 'countries'>), countries }
 }
@@ -167,11 +179,13 @@ export function getPublicList(id: string): PublicList | null {
 /** A list as the public directory shows it (/directory). */
 export interface DirectoryList {
   id: string
+  slug: string | null
   name: string
   description: string | null
   updated_at: string
   country_count: number
   owner_name: string
+  owner_username: string | null
 }
 
 /**
@@ -183,9 +197,10 @@ export function searchPublicLists(query = ''): DirectoryList[] {
   const q = query.trim()
   const pattern = q ? `%${q.replace(/[\\%_]/g, '\\$&')}%` : null
   return all<DirectoryList>(
-    `SELECT l.id, l.name, l.description, l.updated_at,
+    `SELECT l.id, l.slug, l.name, l.description, l.updated_at,
             (SELECT count(DISTINCT c.country_code) FROM list_countries c WHERE c.list_id = l.id AND c.region_code IS NULL) AS country_count,
-            coalesce(nullif(p.full_name, ''), 'Anonymous') AS owner_name
+            coalesce(nullif(p.full_name, ''), p.username, 'Anonymous') AS owner_name,
+            p.username AS owner_username
        FROM country_lists l
        LEFT JOIN profiles p ON p.id = l.user_id
       WHERE l.is_public = 1 AND l.is_discoverable = 1 AND p.suspended_at IS NULL

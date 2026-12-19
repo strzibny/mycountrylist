@@ -5,7 +5,9 @@ import Link from 'next/link'
 import { Loader2, MapPin, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { ListTile } from '@/components/directory/list-tile'
 import type { DirectoryList } from '@/lib/lists'
+import { listPath } from '@/lib/usernames'
 
 const SEARCH_DELAY_MS = 300
 
@@ -93,20 +95,15 @@ export function PublicListBrowser({ initialLists }: { initialLists: DirectoryLis
           aria-busy={isSearching}
         >
           {lists.map((list) => (
-            <Link
+            <ListTile
               key={list.id}
-              href={`/directory/${list.id}`}
-              className="block rounded-lg border border-white/10 bg-white/5 p-5 hover:bg-white/10 transition-colors"
+              href={listPath(list)}
+              name={list.name}
+              description={list.description}
+              countryCount={list.country_count}
             >
-              <h3 className="font-semibold text-white truncate">{list.name}</h3>
-              {list.description && (
-                <p className="text-sm text-white/60 mt-1 line-clamp-2">{list.description}</p>
-              )}
-              <div className="flex items-center gap-3 mt-3 text-xs text-white/40">
-                <span>{list.country_count} {list.country_count === 1 ? 'country' : 'countries'}</span>
-                <span>by {list.owner_name}</span>
-              </div>
-            </Link>
+              <span>by {list.owner_name}</span>
+            </ListTile>
           ))}
         </div>
       )}

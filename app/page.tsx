@@ -903,6 +903,7 @@ function ListDetailPanel({
   const [showShareDialog, setShowShareDialog] = useState(false)
   const [isPublic, setIsPublic] = useState(selectedList.is_public)
   const [isDiscoverable, setIsDiscoverable] = useState(selectedList.is_discoverable)
+  const [slug, setSlug] = useState(selectedList.slug)
 
   // Countries not yet in the group picked on the left (or, on "All", not in the list)
   const availableCountries = useMemo(
@@ -928,6 +929,8 @@ function ListDetailPanel({
         body: JSON.stringify({ name: nameValue, description: descriptionValue }),
       })
       if (response.ok) {
+        // A list that isn't public yet takes its new name into its link too
+        setSlug((await response.json()).list.slug)
         toast({ title: 'List updated' })
         setShowDescriptionDialog(false)
       }
@@ -1304,6 +1307,7 @@ function ListDetailPanel({
                     const data = await response.json()
                     setIsPublic(data.list.is_public)
                     setIsDiscoverable(data.list.is_discoverable)
+                    setSlug(data.list.slug)
                   } catch {
                     toast({ title: 'Error', description: 'Failed to update visibility', variant: 'destructive' })
                   }
@@ -1337,7 +1341,7 @@ function ListDetailPanel({
                 }}
               />
             </div>
-            <ShareLink listId={selectedList.id} listName={nameValue} isPublic={isPublic} />
+            <ShareLink listId={selectedList.id} listName={nameValue} isPublic={isPublic} slug={slug} onSlugChange={setSlug} />
           </div>
         </DialogContent>
       </Dialog>

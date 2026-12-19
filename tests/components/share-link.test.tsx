@@ -5,6 +5,10 @@ import { ShareLink, publicListUrl } from '@/components/lists/share-link'
 
 const toast = vi.hoisted(() => vi.fn())
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast }) }))
+const auth = vi.hoisted(() => ({ profile: null as { username: string | null } | null }))
+vi.mock('@/hooks/use-auth', () => ({ useAuth: () => auth }))
+const openSettings = vi.hoisted(() => vi.fn())
+vi.mock('@/components/settings/settings-provider', () => ({ useOpenSettings: () => openSettings }))
 
 const LIST_ID = '96020e1e-8786-4277-a495-5aed84a6b72e'
 const URL = `${window.location.origin}/directory/${LIST_ID}`
@@ -17,8 +21,8 @@ const stubbed: [object, string][] = [
   [navigator, 'clipboard'], [navigator, 'share'], [window, 'isSecureContext'], [window, 'matchMedia'], [document, 'execCommand'],
 ]
 
-function renderLink(isPublic = true) {
-  render(<ShareLink listId={LIST_ID} listName="Visited" isPublic={isPublic} />)
+function renderLink(isPublic = true, slug: string | null = 'visited', onSlugChange?: (slug: string) => void) {
+  return render(<ShareLink listId={LIST_ID} listName="Visited" isPublic={isPublic} slug={slug} onSlugChange={onSlugChange} />)
 }
 /** Clicks and lets the async handler (clipboard promise) settle. */
 async function click(el: Element) {
@@ -29,6 +33,8 @@ const copyButton = () => screen.getByRole('button', { name: /copy link|copied/i 
 describe('ShareLink', () => {
   beforeEach(() => {
     toast.mockClear()
+    openSettings.mockClear()
+    auth.profile = null
     stub(window, 'matchMedia', () => ({ matches: false }))
   })
 
@@ -36,10 +42,60 @@ describe('ShareLink', () => {
     cleanup()
     vi.useRealTimers()
     for (const [target, key] of stubbed) Reflect.deleteProperty(target, key)
+    vi.unstubAllGlobals()
   })
 
-  test('publicListUrl is the absolute /directory link', () => {
-    expect(publicListUrl(LIST_ID)).toBe(URL)
+  test('publicListUrl is /@username/slug when the owner has a username, else /directory/<id>', () => {
+    expect(publicListUrl({ id: LIST_ID })).toBe(URL)
+    expect(publicListUrl({ id: LIST_ID, slug: 'visited', owner_username: null })).toBe(URL)
+    expect(publicListUrl({ id: LIST_ID, slug: 'visited', owner_username: 'josef' }))
+      .toBe(`${window.location.origin}/@josef/visited`)
+  })
+
+  test('with a username, the link is /@username/slug', () => {
+    auth.profile = { username: 'josef' }
+    renderLink()
+    expect(screen.getByLabelText('Public link').textContent).toBe(`${window.location.origin}/@josef/visited`)
+    expect(screen.queryByText(/Choose a username/)).toBeNull()
+  })
+
+  test('without a username, it offers to choose one in Settings', async () => {
+    auth.profile = { username: null }
+    renderLink()
+    expect(screen.getByLabelText('Public link').textContent).toBe(URL)
+    expect(screen.queryByRole('button', { name: 'Edit link' })).toBeNull()
+    await click(screen.getByRole('button', { name: 'Choose a username' }))
+    expect(openSettings).toHaveBeenCalledWith('profile')
+  })
+
+  test('the slug can be edited; the new one is saved and handed to the parent', async () => {
+    auth.profile = { username: 'josef' }
+    const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ list: { slug: 'europe-2026' } }) })
+    vi.stubGlobal('fetch', fetch)
+    const onSlugChange = vi.fn()
+    renderLink(true, 'visited', onSlugChange)
+
+    await click(screen.getByRole('button', { name: 'Edit link' }))
+    const input = screen.getByRole('textbox') as HTMLInputElement
+    expect(input.value).toBe('visited')
+    fireEvent.change(input, { target: { value: 'Europe 2026' } })
+    expect(input.value).toBe('europe-2026') // typed as it'll be saved
+    await act(async () => { fireEvent.submit(input.closest('form')!) })
+
+    expect(fetch).toHaveBeenCalledWith(`/api/lists/${LIST_ID}`, expect.objectContaining({
+      method: 'PATCH', body: JSON.stringify({ slug: 'europe-2026' }),
+    }))
+    expect(onSlugChange).toHaveBeenCalledWith('europe-2026')
+    expect(screen.queryByRole('textbox')).toBeNull()
+  })
+
+  test('an invalid slug is explained and can\'t be saved', async () => {
+    auth.profile = { username: 'josef' }
+    renderLink()
+    await click(screen.getByRole('button', { name: 'Edit link' }))
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'trip-' } })
+    expect(screen.getByText(/single hyphens/)).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Save link' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
   test('writes out the full public URL', () => {

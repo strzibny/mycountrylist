@@ -142,7 +142,7 @@ export function ListCard({ list: initialList, onDelete }: ListCardProps) {
                     })
                     if (!response.ok) throw new Error()
                     const data = await response.json()
-                    setList(prev => ({ ...prev, is_public: data.list.is_public, is_discoverable: data.list.is_discoverable }))
+                    setList(prev => ({ ...prev, is_public: data.list.is_public, is_discoverable: data.list.is_discoverable, slug: data.list.slug }))
                   } catch {
                     toast({ title: 'Error', description: 'Failed to update visibility', variant: 'destructive' })
                   }
@@ -176,7 +176,13 @@ export function ListCard({ list: initialList, onDelete }: ListCardProps) {
                 }}
               />
             </div>
-            <ShareLink listId={list.id} listName={list.name} isPublic={list.is_public} />
+            <ShareLink
+              listId={list.id}
+              listName={list.name}
+              isPublic={list.is_public}
+              slug={list.slug}
+              onSlugChange={(slug) => setList(prev => ({ ...prev, slug }))}
+            />
           </div>
         </DialogContent>
       </Dialog>

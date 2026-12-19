@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server'
 import { describe, expect, test } from 'vitest'
-import { config, proxy } from '@/proxy'
+import { config, profileRoute, proxy } from '@/proxy'
 
 const SESSION = 'better-auth.session_token=some-token.sig'
 
@@ -32,6 +32,25 @@ describe('proxy', () => {
   test.each(['/login', '/register'])('%s when signed in goes to /lists', async (path) => {
     const res = await visit(`http://localhost:3000${path}`, { cookie: SESSION })
     expect(new URL(location(res)!).pathname).toBe('/lists')
+  })
+
+  test.each([
+    ['/@josef', '/u/josef'],
+    ['/@josef/europe-2026', '/u/josef/europe-2026'],
+    ['/%40josef/europe', '/u/josef/europe'],
+  ])('%s is served by %s', async (path, internal) => {
+    expect(profileRoute(path)).toBe(internal)
+    const res = await visit(`http://localhost:3000${path}`)
+    expect(new URL(res.headers.get('x-middleware-rewrite')!).pathname).toBe(internal)
+    expect(location(res)).toBeNull()
+  })
+
+  test('a trailing slash is fine (Next.js drops it before the proxy runs anyway)', () => {
+    expect(profileRoute('/@josef/')).toBe('/u/josef')
+  })
+
+  test.each(['/josef', '/@josef/europe/extra', '/lists/@josef', '/@'])('%s is not a profile address', (path) => {
+    expect(profileRoute(path)).toBeNull()
   })
 
   test('public pages pass without a session', async () => {

@@ -19,6 +19,15 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(`https://${host.slice(4)}${pathname}${search}`, 308)
   }
 
+  // Profiles and their lists: /@username and /@username/<slug> are served by app/u/. A folder
+  // can't be named "@…" (that's a parallel-route slot), hence the rewrite.
+  const profile = profileRoute(pathname)
+  if (profile) {
+    const url = request.nextUrl.clone()
+    url.pathname = profile
+    return NextResponse.rewrite(url)
+  }
+
   const hasSession = Boolean(getSessionCookie(request))
 
   const isProtectedRoute = protectedRoutes.some(route => pathname.startsWith(route))
@@ -38,6 +47,13 @@ export async function proxy(request: NextRequest) {
   }
 
   return NextResponse.next()
+}
+
+/** /@name -> /u/name, /@name/slug -> /u/name/slug (also with @ written as %40); else null. */
+export function profileRoute(pathname: string) {
+  const match = pathname.match(/^\/(?:@|%40)([^/]+)(?:\/([^/]+))?\/?$/i)
+  if (!match) return null
+  return match[2] ? `/u/${match[1]}/${match[2]}` : `/u/${match[1]}`
 }
 
 export const config = {

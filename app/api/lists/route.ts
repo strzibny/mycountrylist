@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { readJson } from '@/lib/api'
-import { all, db, get, now } from '@/lib/db'
+import { all, db, get, isUniqueViolation, now } from '@/lib/db'
 import { checkRegion, parseGroups, resolveGroup, toList, type ListRow } from '@/lib/lists'
+import { uniqueSlug } from '@/lib/profiles'
 import { requireUser } from '@/lib/session'
+import { parseSlug, slugify } from '@/lib/usernames'
 
 // GET /api/lists - Fetch all user's lists with country counts
 export async function GET() {
@@ -55,6 +57,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: parsed.error }, { status: 400 })
     }
     const listGroups = parsed.groups
+
+    // The last part of the list's address (/@username/<slug>): as sent, or from the name
+    const requestedSlug = body.slug === undefined || body.slug === null ? null : parseSlug(body.slug)
+    if (requestedSlug?.error !== undefined) {
+      return NextResponse.json({ error: requestedSlug.error }, { status: 400 })
+    }
     // Unknown groups and invalid colors fail the whole request rather than being skipped
     for (const c of Array.isArray(countries) ? (countries as NewCountry[]) : []) {
       const error = c && resolveGroup(listGroups, c.group_id, c.color).error
@@ -65,11 +73,12 @@ export async function POST(request: Request) {
 
     const createList = db.transaction(() => {
       const timestamp = now()
+      const slug = requestedSlug ? requestedSlug.slug : uniqueSlug(user.id, slugify(name.trim()))
       const list = get<ListRow>(
-        `INSERT INTO country_lists (id, user_id, name, description, groups, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO country_lists (id, user_id, name, slug, description, groups, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
          RETURNING *`,
-        randomUUID(), user.id, name.trim(), description?.trim() || null,
+        randomUUID(), user.id, name.trim(), slug, description?.trim() || null,
         JSON.stringify(listGroups), timestamp, timestamp,
       )!
 
@@ -104,6 +113,9 @@ export async function POST(request: Request) {
     try {
       return NextResponse.json({ list: toList(createList()) }, { status: 201 })
     } catch (error) {
+      if (isUniqueViolation(error)) {
+        return NextResponse.json({ error: 'Another of your lists already uses that slug' }, { status: 409 })
+      }
       console.error('Error creating list:', error)
       return NextResponse.json({ error: 'Failed to create list' }, { status: 500 })
     }

@@ -8,7 +8,8 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: ['/', '/directory', '/directory/*'],
-        disallow: ['/api/', '/lists/', '/settings/', '/login/', '/register/'],
+        // /u/ is the internal address of /@username pages (see proxy.ts)
+        disallow: ['/api/', '/lists/', '/settings/', '/login/', '/register/', '/u/'],
       },
     ],
     sitemap: `${BASE_URL}/sitemap.xml`,

@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useAuth } from '@/hooks/use-auth'
 import { Logo } from '@/components/logo'
+import { profilePath } from '@/lib/usernames'
 
 interface ListCountry {
   id: string
@@ -44,6 +45,7 @@ interface SharedList {
   created_at: string
   countries: ListCountry[]
   owner_name: string
+  owner_username: string | null
 }
 
 /** A shared list on the globe. The list comes from the server (page.tsx), already loaded. */
@@ -209,7 +211,13 @@ export function PublicListView({ list }: { list: SharedList }) {
                 <h3 className="font-medium text-foreground truncate">{list.name}</h3>
                 <div className="flex items-center gap-1 text-xs text-muted-foreground">
                   <User className="h-3 w-3" />
-                  <span>{list.owner_name}</span>
+                  {list.owner_username ? (
+                    <Link href={profilePath(list.owner_username)} className="truncate hover:text-foreground hover:underline">
+                      {list.owner_name}
+                    </Link>
+                  ) : (
+                    <span>{list.owner_name}</span>
+                  )}
                 </div>
               </div>
               <Button variant="ghost" size="icon" className="h-8 w-8 flex-shrink-0" onClick={() => setShowPanel(false)}>

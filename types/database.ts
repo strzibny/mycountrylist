@@ -1,6 +1,7 @@
 export interface Profile {
   id: string
   email: string
+  username: string | null  // mycountrylist.com/@username; null until the user picks one
   full_name: string | null
   avatar_url: string | null
   created_at: string
@@ -11,6 +12,7 @@ export interface CountryList {
   id: string
   user_id: string
   name: string
+  slug: string | null  // last part of /@username/<slug>; unique per user
   description: string | null
   groups: CountryGroup[] | null
   is_public: boolean

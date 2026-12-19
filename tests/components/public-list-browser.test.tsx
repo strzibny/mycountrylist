@@ -5,7 +5,7 @@ import { PublicListBrowser } from '@/components/directory/public-list-browser'
 import type { DirectoryList } from '@/lib/lists'
 
 const list = (id: string, name: string): DirectoryList => ({
-  id, name, description: null, updated_at: '2026-12-01T00:00:00.000Z', country_count: 3, owner_name: 'Pat',
+  id, name, description: null, updated_at: '2026-12-01T00:00:00.000Z', country_count: 3, owner_name: 'Pat', slug: null, owner_username: null,
 })
 const INITIAL = [list('a', 'Visited countries'), list('b', 'Bucket list')]
 

@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server'
 import { readJson } from '@/lib/api'
-import { all, get, isUuid, now, run, type Param } from '@/lib/db'
+import { all, get, isUniqueViolation, isUuid, now, run, type Param } from '@/lib/db'
 import { groupsStillInUse, parseGroups, toList, type ListRow } from '@/lib/lists'
+import { uniqueSlug } from '@/lib/profiles'
 import { requireUser } from '@/lib/session'
+import { parseSlug, slugify } from '@/lib/usernames'
 
 type Params = { params: Promise<{ id: string }> }
 
@@ -30,7 +32,7 @@ export async function GET(request: Request, { params }: Params) {
   }
 }
 
-// PATCH /api/lists/[id] - Update list name/description/groups/visibility
+// PATCH /api/lists/[id] - Update list name/description/groups/visibility/slug
 export async function PATCH(request: Request, { params }: Params) {
   try {
     const { id } = await params
@@ -48,8 +50,13 @@ export async function PATCH(request: Request, { params }: Params) {
       return NextResponse.json({ error: 'Name is required' }, { status: 400 })
     }
 
-    const current = get<{ is_public: number }>(
-      'SELECT is_public FROM country_lists WHERE id = ? AND user_id = ?',
+    const requestedSlug = body.slug === undefined ? null : parseSlug(body.slug)
+    if (requestedSlug?.error !== undefined) {
+      return NextResponse.json({ error: requestedSlug.error }, { status: 400 })
+    }
+
+    const current = get<{ is_public: number; slug: string | null }>(
+      'SELECT is_public, slug FROM country_lists WHERE id = ? AND user_id = ?',
       id, user.id,
     )
     if (!current) {
@@ -88,6 +95,15 @@ export async function PATCH(request: Request, { params }: Params) {
     }
 
     if (name !== undefined) set('name', name.trim())
+    if (requestedSlug) {
+      set('slug', requestedSlug.slug)
+    } else if (current.slug === null || (name !== undefined && !(is_public ?? current.is_public === 1))) {
+      // The address follows the name until the list is public (and so may have been shared);
+      // after that it only changes when asked to
+      const newName = name !== undefined ? name.trim() : get<{ name: string }>('SELECT name FROM country_lists WHERE id = ?', id)!.name
+      const slug = uniqueSlug(user.id, slugify(newName), id)
+      if (slug !== current.slug) set('slug', slug)
+    }
     if (description !== undefined) set('description', description?.trim() || null)
     if (groups !== undefined) set('groups', JSON.stringify(parsed.groups))
     if (is_public !== undefined) set('is_public', is_public ? 1 : 0)
@@ -102,10 +118,18 @@ export async function PATCH(request: Request, { params }: Params) {
 
     set('updated_at', now())
     // A recolored group recolors its countries: country_lists_groups_recolor (migration 007)
-    const list = get<ListRow>(
-      `UPDATE country_lists SET ${sets.join(', ')} WHERE id = ? AND user_id = ? RETURNING *`,
-      ...values, id, user.id,
-    )
+    let list: ListRow | null
+    try {
+      list = get<ListRow>(
+        `UPDATE country_lists SET ${sets.join(', ')} WHERE id = ? AND user_id = ? RETURNING *`,
+        ...values, id, user.id,
+      )
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        return NextResponse.json({ error: 'Another of your lists already uses that slug' }, { status: 409 })
+      }
+      throw error
+    }
     if (!list) {
       return NextResponse.json({ error: 'List not found' }, { status: 404 })
     }
