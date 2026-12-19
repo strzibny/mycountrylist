@@ -21,6 +21,7 @@ import {
 import { UnsavedCountrySelection, CountryGroup, GROUP_COLORS } from '@/types/database'
 import { countCountries, REGION_COUNTRIES, regionNoun, rowKey } from '@/lib/regions'
 import { groupSection, searchCountries } from '@/lib/selections'
+import { FlagBadge, getFlagEmoji } from '@/components/lists/flag-badge'
 
 interface CountryPanelProps {
   selections: UnsavedCountrySelection[]
@@ -271,7 +272,6 @@ export function CountryPanel({
                 ) : (
                   <div
                     className="flex items-center gap-2 p-2 rounded-lg hover:bg-muted/50 group"
-                    style={{ borderLeft: `4px solid ${group.color}` }}
                   >
                     <div
                       className="w-4 h-4 rounded-full flex-shrink-0"
@@ -375,16 +375,11 @@ function CountryItem({ country, regions = [], groups, onRemove, onUpdateNotes, o
 
   return (
     <div
-      className={isRegion ? 'bg-card rounded-md p-2 mt-1.5' : 'bg-muted/50 rounded-lg p-3 ml-2 mb-2'}
-      style={{ borderLeft: `4px solid ${country.color}` }}
+      className={isRegion ? 'bg-card rounded-md p-1.5 mt-1.5' : 'bg-muted/50 rounded-lg p-2.5 ml-2 mb-2'}
     >
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          {isRegion ? (
-            <span className="text-[10px] font-semibold text-muted-foreground border border-border rounded px-1">{country.region_code!.split('-')[1]}</span>
-          ) : (
-            <span className="text-lg">{getFlagEmoji(country.country_code)}</span>
-          )}
+          <FlagBadge countryCode={country.country_code} regionCode={country.region_code} color={country.color} />
           <span className="font-medium text-foreground text-sm">{country.country_name}</span>
           {regions.length > 0 && (
             <span className="text-xs text-muted-foreground shrink-0">{regionNoun(country.country_code, regions.length)}</span>
@@ -494,11 +489,3 @@ function CountryItem({ country, regions = [], groups, onRemove, onUpdateNotes, o
   )
 }
 
-function getFlagEmoji(countryCode: string): string {
-  if (!countryCode || countryCode.length !== 2) return '🌍'
-  const codePoints = countryCode
-    .toUpperCase()
-    .split('')
-    .map(char => 127397 + char.charCodeAt(0))
-  return String.fromCodePoint(...codePoints)
-}

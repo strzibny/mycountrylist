@@ -26,6 +26,7 @@ import {
 import { useAuth } from '@/hooks/use-auth'
 import { Logo } from '@/components/logo'
 import { profilePath } from '@/lib/usernames'
+import { FlagBadge } from '@/components/lists/flag-badge'
 
 interface ListCountry {
   id: string
@@ -235,22 +236,18 @@ export function PublicListView({ list }: { list: SharedList }) {
               <div className="p-4 space-y-4">
                 {countriesByColor.map(([color, countries]) => (
                   <div key={color}>
-                    <div className="flex items-center gap-2 mb-2" style={{ borderLeft: `4px solid ${color}`, paddingLeft: '8px' }}>
+                    <div className="flex items-center gap-2 mb-2">
                       <div className="w-3 h-3 rounded-full" style={{ backgroundColor: color }} />
                       <span className="text-sm font-medium text-foreground/80">{countries.length} countries</span>
                     </div>
                     {countries.map(({ row: country, regions }) => (
                       <div
                         key={rowKey(country)}
-                        className="bg-muted/50 rounded-lg p-3 ml-3 mb-2"
-                        style={{ borderLeft: `4px solid ${colorOf(country)}` }}
+                        className="bg-muted/50 rounded-lg p-2.5 ml-3 mb-2"
                       >
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="text-lg">{getFlagEmoji(country.country_code)}</span>
+                        <div className="flex items-center gap-2">
+                          <FlagBadge countryCode={country.country_code} regionCode={country.region_code} color={colorOf(country)} />
                           <span className="font-medium text-foreground text-sm">{country.country_name}</span>
-                          {country.region_code && (
-                            <span className="text-[10px] font-semibold text-muted-foreground border border-border rounded px-1">{country.region_code}</span>
-                          )}
                           {regions.length > 0 && (
                             <span className="text-xs text-muted-foreground">{regionNoun(country.country_code, regions.length)}</span>
                           )}
@@ -261,11 +258,10 @@ export function PublicListView({ list }: { list: SharedList }) {
                         {regions.map((region) => (
                           <div
                             key={rowKey(region)}
-                            className="bg-card rounded-md p-2 mt-1.5"
-                            style={{ borderLeft: `4px solid ${colorOf(region)}` }}
+                            className="bg-card rounded-md p-1.5 mt-1.5"
                           >
                             <div className="flex items-center gap-2">
-                              <span className="text-[10px] font-semibold text-muted-foreground border border-border rounded px-1">{region.region_code!.split('-')[1]}</span>
+                              <FlagBadge countryCode={region.country_code} regionCode={region.region_code} color={colorOf(region)} />
                               <span className="font-medium text-foreground text-sm">{region.country_name}</span>
                             </div>
                             {region.notes && (
@@ -298,11 +294,3 @@ export function PublicListView({ list }: { list: SharedList }) {
   )
 }
 
-function getFlagEmoji(countryCode: string): string {
-  if (!countryCode || countryCode.length !== 2) return ''
-  const codePoints = countryCode
-    .toUpperCase()
-    .split('')
-    .map(char => 127397 + char.charCodeAt(0))
-  return String.fromCodePoint(...codePoints)
-}

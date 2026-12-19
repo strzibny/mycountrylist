@@ -46,6 +46,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Logo } from '@/components/logo'
+import { FlagBadge, getFlagEmoji } from '@/components/lists/flag-badge'
 
 type PanelView = 'none' | 'selection' | 'lists' | 'list-detail'
 
@@ -1168,7 +1169,6 @@ function ListDetailPanel({
                 ) : (
                   <div
                     className="flex items-center gap-2 p-2 rounded-lg hover:bg-muted/50 group"
-                    style={{ borderLeft: `4px solid ${group.color}` }}
                   >
                     <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: group.color }} />
                     <span className="text-sm font-medium flex-1">{group.name}</span>
@@ -1374,16 +1374,11 @@ function CountryItemEdit({ country, regions = [], groups, onRemove, onUpdateGrou
 
   return (
     <div
-      className={isRegion ? 'bg-card rounded-md p-2 mt-1.5' : 'bg-muted/50 rounded-lg p-3 ml-2 mb-2'}
-      style={{ borderLeft: `4px solid ${country.color}` }}
+      className={isRegion ? 'bg-card rounded-md p-1.5 mt-1.5' : 'bg-muted/50 rounded-lg p-2.5 ml-2 mb-2'}
     >
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          {isRegion ? (
-            <span className="text-[10px] font-semibold text-muted-foreground border border-border rounded px-1">{country.region_code!.split('-')[1]}</span>
-          ) : (
-            <span className="text-lg">{getFlagEmoji(country.country_code)}</span>
-          )}
+          <FlagBadge countryCode={country.country_code} regionCode={country.region_code} color={country.color} />
           <span className="font-medium text-foreground text-sm">{country.country_name}</span>
           {regions.length > 0 && (
             <span className="text-xs text-muted-foreground shrink-0">{regionNoun(country.country_code, regions.length)}</span>
@@ -1501,14 +1496,6 @@ function PickedCount({ list, countryCode, groupId }: { list: UnsavedCountrySelec
   return <span className="ml-auto text-xs text-muted-foreground">{regions > 0 ? regionNoun(countryCode, regions) : 'whole country'}</span>
 }
 
-function getFlagEmoji(countryCode: string): string {
-  if (!countryCode || countryCode.length !== 2) return ''
-  const codePoints = countryCode
-    .toUpperCase()
-    .split('')
-    .map(char => 127397 + char.charCodeAt(0))
-  return String.fromCodePoint(...codePoints)
-}
 
 function getInitials(name: string | null | undefined): string {
   if (!name) return 'U'

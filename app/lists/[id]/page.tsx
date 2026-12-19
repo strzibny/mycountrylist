@@ -10,15 +10,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/hooks/use-toast'
 import { CountryListWithCountries, ListCountry } from '@/types/database'
 import { countCountries } from '@/lib/regions'
+import { getFlagEmoji } from '@/components/lists/flag-badge'
 
-function getFlagEmoji(countryCode: string): string {
-  if (!countryCode || countryCode.length !== 2) return ''
-  const codePoints = countryCode
-    .toUpperCase()
-    .split('')
-    .map(char => 127397 + char.charCodeAt(0))
-  return String.fromCodePoint(...codePoints)
-}
 
 export default function ListDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
