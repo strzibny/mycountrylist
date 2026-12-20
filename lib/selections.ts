@@ -322,3 +322,20 @@ export function planListSave<T extends SavedRow>(
     groupsAfter: removedGroups.length > 0 ? editGroups : null,
   }
 }
+
+/**
+ * Whether the edited list differs from the saved one: a country or region added, removed
+ * or moved, changed notes, or groups added, removed, renamed, recolored or reordered.
+ * Saving with none of these would do nothing ("Save changes" stays disabled).
+ */
+export function hasUnsavedListChanges<T extends SavedRow>(
+  saved: T[],
+  edited: UnsavedCountrySelection[],
+  savedGroups: CountryGroup[],
+  editGroups: CountryGroup[],
+) {
+  const plan = planListSave(saved, edited, savedGroups, editGroups)
+  if (plan.toRemove.length || plan.addCountries.length || plan.addRegions.length || plan.updates.length) return true
+  const groupKey = (groups: CountryGroup[]) => JSON.stringify(groups.map(({ id, name, color }) => [id, name, color]))
+  return groupKey(savedGroups) !== groupKey(editGroups)
+}

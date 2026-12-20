@@ -34,7 +34,7 @@ import { countCountries, REGION_COUNTRIES, regionNoun, rowKey, rowKeyOf, selecti
 import {
   addSelection, ensureRegionParents, filterByGroup, globeColors, groupSection, hasSelection, removeGroupSelections, removeSelection,
   addCountryToGroup, globeClickAction, groupsOfCountry, planListSave, searchCountries, setSelectionGroup, toggleCountryGroup,
-  unusedFocusRow, updateSelection, withDerivedColors, type GlobeFocus, type SelectionTarget,
+  hasUnsavedListChanges, unusedFocusRow, updateSelection, withDerivedColors, type GlobeFocus, type SelectionTarget,
 } from '@/lib/selections'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Input } from '@/components/ui/input'
@@ -809,6 +809,7 @@ export default function Home() {
             onClose={() => setPanelView('none')}
             onSave={handleSaveListChanges}
             isSaving={isSavingChanges}
+            hasChanges={hasUnsavedListChanges(selectedList.countries, editSelections, selectedList.groups || [], editGroups)}
             addToGroup={editGroups.find(g => g.id === activeGroup) ?? null}
           />
         )}
@@ -945,6 +946,8 @@ interface ListDetailPanelProps {
   onClose: () => void
   onSave: () => void
   isSaving?: boolean
+  /** Something differs from the saved list; otherwise "Save changes" is disabled */
+  hasChanges?: boolean
   /** The group picked on the left: "Add country" adds to it (none: ungrouped). */
   addToGroup?: CountryGroup | null
 }
@@ -959,6 +962,7 @@ function ListDetailPanel({
   onClose,
   onSave,
   isSaving = false,
+  hasChanges = true,
   addToGroup = null,
 }: ListDetailPanelProps) {
   const { toast } = useToast()
@@ -1307,8 +1311,8 @@ function ListDetailPanel({
       </ScrollArea>
 
       <div className="p-4 border-t border-border">
-        <Button className="w-full" onClick={onSave} disabled={isSaving}>
-          {isSaving ? 'Saving...' : 'Save changes'}
+        <Button className="w-full" onClick={onSave} disabled={isSaving || !hasChanges}>
+          {isSaving ? 'Saving...' : hasChanges ? 'Save changes' : 'No changes to save'}
         </Button>
       </div>
 

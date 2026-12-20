@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest'
 import { DEFAULT_COLOR, type UnsavedCountrySelection } from '@/types/database'
 import { rowKeyOf } from '@/lib/regions'
 import {
-  addCountryToGroup, globeClickAction, groupsOfCountry, planListSave, searchCountries, setSelectionGroup, unusedFocusRow,
+  addCountryToGroup, globeClickAction, groupsOfCountry, hasUnsavedListChanges, planListSave, searchCountries, setSelectionGroup, unusedFocusRow,
 } from '@/lib/selections'
 
 const a = { id: 'a', name: 'A', color: '#22c55e' }
@@ -168,5 +168,33 @@ describe('planListSave', () => {
     const plan = planListSave([], [row('US', 'a', a.color, 'US-TX'), row('US', 'a', a.color)], [a], [a])
     expect(plan.addCountries).toEqual([row('US', 'a', a.color)])
     expect(plan.addRegions).toEqual([row('US', 'a', a.color, 'US-TX')])
+  })
+})
+
+describe('hasUnsavedListChanges ("Save changes" is enabled)', () => {
+  let n = 0
+  const saved = (r: UnsavedCountrySelection) => ({ ...r, id: `s-${++n}`, region_code: r.region_code ?? null, notes: r.notes || null })
+  const rows = [row('FR', 'a', a.color), row('US', 'a', a.color), row('US', 'a', a.color, 'US-TX')]
+  const check = (edited: UnsavedCountrySelection[], groups = [a]) => hasUnsavedListChanges(rows.map(saved), edited, [a], groups)
+
+  test('not for the list as loaded', () => {
+    expect(check(rows)).toBe(false)
+    expect(check([...rows].reverse())).toBe(false)
+  })
+  test('nor after a change is undone by hand', () => {
+    expect(check([...rows, row('DE', 'a', a.color)].filter((r) => r.country_code !== 'DE'))).toBe(false)
+  })
+  test('for countries or regions added, removed or moved, and for notes', () => {
+    expect(check([...rows, row('DE', 'a', a.color)])).toBe(true)
+    expect(check(rows.slice(1))).toBe(true)
+    expect(check(rows.slice(0, 2))).toBe(true)
+    expect(check([row('FR', 'b', b.color), ...rows.slice(1)], [a, b])).toBe(true)
+    expect(check([{ ...rows[0], notes: 'Paris' }, ...rows.slice(1)])).toBe(true)
+  })
+  test('for groups added, removed, renamed, recolored or reordered', () => {
+    expect(check(rows, [a, b])).toBe(true)
+    expect(check(rows, [{ ...a, name: 'Visited' }])).toBe(true)
+    expect(hasUnsavedListChanges([], [], [a, b], [b, a])).toBe(true)
+    expect(hasUnsavedListChanges([], [], [a, b], [a])).toBe(true)
   })
 })
