@@ -92,6 +92,8 @@ interface GlobeViewerProps {
   onRegionClick?: (regionCode: string, regionName: string, countryCode: string) => void
   /** Country zoomed into, whose regions are picked one by one; null = world view. */
   focusCountry?: string | null
+  /** Click on the ocean or on space, not on a country (not a drag). */
+  onEmptyClick?: () => void
   className?: string
   readOnly?: boolean
 }
@@ -141,7 +143,7 @@ function altitudeScale(distance: number) {
  * - The scene only re-renders when something changed (rotation, camera move, hover,
  *   selection, resize).
  */
-export function GlobeViewer({ selectedCountries, countryColors = {}, onCountryClick, onRegionClick, focusCountry = null, className = '', readOnly = false }: GlobeViewerProps) {
+export function GlobeViewer({ selectedCountries, countryColors = {}, onCountryClick, onRegionClick, onEmptyClick, focusCountry = null, className = '', readOnly = false }: GlobeViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [geometry, setGeometry] = useState<GlobeGeometry | null>(null)
   const [progress, setProgress] = useState<number | null>(0)
@@ -184,6 +186,8 @@ export function GlobeViewer({ selectedCountries, countryColors = {}, onCountryCl
   // Keep refs in sync
   useEffect(() => { onCountryClickRef.current = onCountryClick }, [onCountryClick])
   useEffect(() => { onRegionClickRef.current = onRegionClick }, [onRegionClick])
+  const onEmptyClickRef = useRef(onEmptyClick)
+  useEffect(() => { onEmptyClickRef.current = onEmptyClick }, [onEmptyClick])
   useEffect(() => { countryColorsRef.current = countryColors }, [countryColors])
   useEffect(() => { isRotatingRef.current = isRotating }, [isRotating])
   useEffect(() => { readOnlyRef.current = readOnly }, [readOnly])
@@ -527,12 +531,15 @@ export function GlobeViewer({ selectedCountries, countryColors = {}, onCountryCl
         const dy = event.clientY - pointerDownPos.y
         if (dx * dx + dy * dy > 9) return // >3px moved = drag, not click
         const country = pick(event.clientX, event.clientY)
-        if (!country) return
+        if (!country || !country.code || country.code === '-99') {
+          onEmptyClickRef.current?.()
+          return
+        }
         // The click changes what the tooltip says ("Selected"); the next move redraws it
         tooltip.style.display = 'none'
         if (country.region && focusRef.current === country.code) {
           onRegionClickRef.current?.(country.region.code, country.region.name, country.code)
-        } else if (country.code && country.code !== '-99') {
+        } else {
           onCountryClickRef.current(country.code, country.name)
         }
       }

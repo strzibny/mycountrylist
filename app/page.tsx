@@ -300,10 +300,9 @@ export default function Home() {
   const handleCountryClick = useCallback((countryCode: string, countryName: string) => {
     // Zoomed into China only to reach Hong Kong: China goes, Hong Kong stays
     const unused = unusedFocusRow(allSelections, focus, countryCode)
-    if (unused) {
-      removeFromActive(unused)
-      setFocus(f => f && { ...f, autoAdded: false })
-    }
+    if (unused) removeFromActive(unused)
+    // A click outside the zoomed-in country leaves it (a country with regions zooms into that one instead)
+    if (focus && countryCode !== focus.country) setFocus(null)
     const action = globeClickAction(countryCode, activeGroup, activeGroups.length)
     if (action.kind === 'focus') enterFocus(countryCode, countryName, action.groupId)
     else if (action.kind === 'toggle') toggleInActive(countryCode, countryName, action.groupId)
@@ -323,6 +322,9 @@ export default function Home() {
     }
     showPanelAfterPick()
   }, [focus, allSelections, removeFromActive, addToActive, showPanelAfterPick])
+
+  // Clicking the ocean or space leaves the zoomed-in country, like Escape
+  const handleEmptyClick = useCallback(() => setFocus(null), [])
 
   // Escape leaves the zoomed-in country
   useEffect(() => {
@@ -573,6 +575,7 @@ export default function Home() {
           countryColors={countryColors}
           onCountryClick={handleCountryClick}
           onRegionClick={handleRegionClick}
+          onEmptyClick={handleEmptyClick}
           focusCountry={focusCountry}
           className="absolute inset-0"
         />
