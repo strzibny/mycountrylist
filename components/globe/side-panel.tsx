@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 
 /** Below this width the side panel becomes a bottom sheet (Tailwind's `md`). */
 export const DESKTOP_QUERY = '(min-width: 768px)'
@@ -36,6 +36,18 @@ export function SidePanel({ children, onClose }: { children: ReactNode; onClose?
     setOffset(sheetRef.current?.offsetHeight ?? window.innerHeight)
     setTimeout(() => onClose?.(), CLOSE_MS)
   }
+  const closeRef = useRef(close)
+  useEffect(() => { closeRef.current = close })
+
+  // Phones: touching the globe above the sheet means the user wants the globe, so the
+  // sheet slides away and the touch carries on there (a tap picks, a drag rotates)
+  useEffect(() => {
+    const onPointerDown = (e: globalThis.PointerEvent) => {
+      if (!isDesktop() && e.target instanceof HTMLCanvasElement) closeRef.current()
+    }
+    document.addEventListener('pointerdown', onPointerDown, true)
+    return () => document.removeEventListener('pointerdown', onPointerDown, true)
+  }, [])
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId)
