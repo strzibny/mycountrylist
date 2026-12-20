@@ -134,6 +134,12 @@ export function useUnsavedSelections() {
     }
   }, [])
 
+  /** Put back what clearSelections() took away (Undo after discarding). */
+  const restoreSelections = useCallback((saved: UnsavedCountrySelection[], savedGroups: CountryGroup[]) => {
+    setSelections(saved)
+    setGroups(savedGroups)
+  }, [])
+
   const isSelected = useCallback((key: string) => hasSelection(selections, key), [selections])
 
   const getCountryGroup = useCallback((key: string) => {
@@ -155,6 +161,7 @@ export function useUnsavedSelections() {
     updateNotes,
     updateCountryGroup,
     clearSelections,
+    restoreSelections,
     isSelected,
     getCountryGroup,
     isHydrated,

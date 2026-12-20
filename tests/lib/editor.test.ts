@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest'
 import { DEFAULT_COLOR, type UnsavedCountrySelection } from '@/types/database'
 import { rowKeyOf } from '@/lib/regions'
 import {
-  addCountryToGroup, globeClickAction, groupsOfCountry, planListSave, searchCountries, setSelectionGroup,
+  addCountryToGroup, globeClickAction, groupsOfCountry, planListSave, searchCountries, setSelectionGroup, unusedFocusRow,
 } from '@/lib/selections'
 
 const a = { id: 'a', name: 'A', color: '#22c55e' }
@@ -21,18 +21,42 @@ test('row keys include the group, for every country', () => {
 
 describe('globeClickAction', () => {
   test('with a group picked on the left, a click toggles the country in that group', () => {
-    expect(globeClickAction('FR', 'a', 2)).toEqual({ kind: 'toggle', groupId: 'a' })
+    expect(globeClickAction('ES', 'a', 2)).toEqual({ kind: 'toggle', groupId: 'a' })
   })
   test('on “All”, a click asks which groups the country is in', () => {
-    expect(globeClickAction('FR', null, 2)).toEqual({ kind: 'choose-groups' })
+    expect(globeClickAction('ES', null, 2)).toEqual({ kind: 'choose-groups' })
   })
   test('without groups, a click toggles the country as ungrouped', () => {
-    expect(globeClickAction('FR', null, 0)).toEqual({ kind: 'toggle', groupId: null })
+    expect(globeClickAction('ES', null, 0)).toEqual({ kind: 'toggle', groupId: null })
   })
   test('the US zooms in to pick states, for the picked group or one the user chooses', () => {
     expect(globeClickAction('US', 'a', 2)).toEqual({ kind: 'focus', groupId: 'a' })
     expect(globeClickAction('US', null, 2)).toEqual({ kind: 'choose-focus-group' })
     expect(globeClickAction('US', null, 0)).toEqual({ kind: 'focus', groupId: null })
+  })
+  test.each(['FR', 'CA', 'BR', 'CN'])('so does %s, to pick its regions', (code) => {
+    expect(globeClickAction(code, 'a', 2)).toEqual({ kind: 'focus', groupId: 'a' })
+    expect(globeClickAction(code, null, 2)).toEqual({ kind: 'choose-focus-group' })
+    expect(globeClickAction(code, null, 0)).toEqual({ kind: 'focus', groupId: null })
+  })
+})
+
+describe('unusedFocusRow: zooming into China to reach Hong Kong', () => {
+  const china = row('CN', 'a', a.color)
+  const zoomed = { country: 'CN', group: 'a', autoAdded: true }
+  test('China, added by the zoom, goes when Hong Kong is clicked next', () => {
+    expect(unusedFocusRow([china], zoomed, 'HK')).toBe('CN@a')
+  })
+  test('China stays when it was in the list before the zoom', () => {
+    expect(unusedFocusRow([china], { ...zoomed, autoAdded: false }, 'HK')).toBeNull()
+  })
+  test('China stays once one of its regions is picked in that group', () => {
+    expect(unusedFocusRow([china, row('CN', 'a', a.color, 'CN-GD')], zoomed, 'HK')).toBeNull()
+    expect(unusedFocusRow([china, row('CN', 'b', b.color), row('CN', 'b', b.color, 'CN-GD')], zoomed, 'HK')).toBe('CN@a')
+  })
+  test('clicking China itself, or with nothing zoomed into, keeps everything', () => {
+    expect(unusedFocusRow([china], zoomed, 'CN')).toBeNull()
+    expect(unusedFocusRow([china], null, 'HK')).toBeNull()
   })
 })
 
@@ -91,6 +115,21 @@ test('groupsOfCountry lists the groups a country is in, ignoring states', () => 
 test('moving a country to a group it is already in leaves one row there', () => {
   const list = [{ ...row('FR', 'a', a.color), notes: 'moved' }, { ...row('FR', 'b', b.color), notes: 'kept' }]
   expect(setSelectionGroup(list, 'FR@a', b)).toEqual([{ ...row('FR', 'b', b.color), notes: 'kept' }])
+})
+
+test('moving Canada to another group takes its provinces along, and saving removes and re-adds them', () => {
+  let n = 0
+  const saved = (r: UnsavedCountrySelection) => ({ ...r, id: `ca-${++n}`, region_code: r.region_code ?? null, notes: r.notes || null })
+  const list = [row('CA', 'a', a.color), row('CA', 'a', a.color, 'CA-QC'), row('BR', 'a', a.color)]
+  const moved = setSelectionGroup(list, 'CA@a', b)
+  expect(moved.filter((s) => s.country_code === 'CA').map((s) => [s.region_code, s.group_id, s.color]))
+    .toEqual([[null, 'b', b.color], ['CA-QC', 'b', b.color]])
+  const before = list.map(saved)
+  const plan = planListSave(before, moved, [a, b], [a, b])
+  expect(plan.toRemove.map((c) => c.region_code)).toEqual([null, 'CA-QC'])
+  expect(plan.addCountries.map((c) => [c.country_code, c.group_id])).toEqual([['CA', 'b']])
+  expect(plan.addRegions.map((c) => [c.region_code, c.group_id])).toEqual([['CA-QC', 'b']])
+  expect(plan.updates).toEqual([])
 })
 
 describe('planListSave', () => {

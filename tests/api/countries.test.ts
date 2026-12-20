@@ -59,10 +59,10 @@ describe('POST /api/lists/:id/countries', () => {
   })
 
   test('moving a country into a group it is already in is 409', async () => {
-    const frA = await addOk({ country_code: 'FR', group_id: 'a' })
-    await addOk({ country_code: 'FR', group_id: 'b' })
-    expect((await api.updateCountry(listId, frA.id, { group_id: 'b' })).status).toBe(409)
-    expect(await stored(frA.id)).toMatchObject({ group_id: 'a', color: GREEN })
+    const esA = await addOk({ country_code: 'ES', group_id: 'a' })
+    await addOk({ country_code: 'ES', group_id: 'b' })
+    expect((await api.updateCountry(listId, esA.id, { group_id: 'b' })).status).toBe(409)
+    expect(await stored(esA.id)).toMatchObject({ group_id: 'a', color: GREEN })
   })
 
   test('a state needs its country in the same group, and takes the group’s color', async () => {
@@ -71,14 +71,47 @@ describe('POST /api/lists/:id/countries', () => {
     expect(await addOk({ country_code: 'US', region_code: 'US-TX', group_id: 'a' }))
       .toMatchObject({ country_name: 'Texas', color: GREEN })
   })
+
+  test('Canada has provinces and territories and Brazil states, named in English', async () => {
+    await addOk({ country_code: 'CA', group_id: 'a' })
+    expect(await addOk({ country_code: 'CA', region_code: 'CA-QC', group_id: 'a' })).toMatchObject({ country_name: 'Quebec' })
+    expect(await addOk({ country_code: 'CA', region_code: 'CA-YT', group_id: 'a' })).toMatchObject({ country_name: 'Yukon' })
+    await addOk({ country_code: 'BR', group_id: 'a' })
+    expect(await addOk({ country_code: 'BR', region_code: 'BR-DF', group_id: 'a' })).toMatchObject({ country_name: 'Federal District' })
+    expect(await addOk({ country_code: 'BR', region_code: 'BR-SP', group_id: 'a' })).toMatchObject({ country_name: 'São Paulo' })
+    expect((await add({ country_code: 'BR', region_code: 'CA-QC', group_id: 'a' })).status).toBe(400)
+  })
+
+  test('China has its provinces, autonomous regions and municipalities, without Hong Kong, Macau or Taiwan', async () => {
+    await addOk({ country_code: 'CN', group_id: 'a' })
+    for (const [code, name] of [['CN-SC', 'Sichuan'], ['CN-XZ', 'Tibet'], ['CN-NM', 'Inner Mongolia'], ['CN-BJ', 'Beijing']]) {
+      expect(await addOk({ country_code: 'CN', region_code: code, group_id: 'a' })).toMatchObject({ country_name: name, color: GREEN })
+    }
+    for (const code of ['CN-HK', 'CN-MO', 'CN-TW', 'CN-11']) {
+      expect((await add({ country_code: 'CN', region_code: code, group_id: 'a' })).status).toBe(400)
+    }
+    expect(await addOk({ country_code: 'HK', group_id: 'a' })).toMatchObject({ region_code: null })
+  })
+
+  test('France has regions: the 13 of the mainland and Corsica, and the overseas departments', async () => {
+    expect((await add({ country_code: 'FR', region_code: 'FR-GP', group_id: 'a' })).status).toBe(400)
+    await addOk({ country_code: 'FR', group_id: 'a' })
+    for (const [code, name] of [['FR-IDF', 'Île-de-France'], ['FR-BRE', 'Brittany'], ['FR-COR', 'Corsica'], ['FR-GP', 'Guadeloupe'], ['FR-GF', 'French Guiana']]) {
+      expect(await addOk({ country_code: 'FR', region_code: code, group_id: 'a' })).toMatchObject({ country_name: name, color: GREEN })
+    }
+    // Not a region (an old one, a department), or another country's
+    expect((await add({ country_code: 'FR', region_code: 'FR-MP', group_id: 'a' })).status).toBe(400)
+    expect((await add({ country_code: 'FR', region_code: 'FR-75', group_id: 'a' })).status).toBe(400)
+    expect((await add({ country_code: 'FR', region_code: 'US-TX', group_id: 'a' })).status).toBe(400)
+  })
 })
 
 describe('PATCH /api/lists/:id/countries/:countryId', () => {
   test('moving a country to another group, or out of one, changes its color', async () => {
-    const fr = await addOk({ country_code: 'FR', group_id: 'a' })
-    expect((await api.updateCountry(listId, fr.id, { group_id: 'b' })).json.country)
+    const es = await addOk({ country_code: 'ES', group_id: 'a' })
+    expect((await api.updateCountry(listId, es.id, { group_id: 'b' })).json.country)
       .toMatchObject({ group_id: 'b', color: BLUE })
-    expect((await api.updateCountry(listId, fr.id, { group_id: null })).json.country)
+    expect((await api.updateCountry(listId, es.id, { group_id: null })).json.country)
       .toMatchObject({ group_id: null, color: DEFAULT_COLOR })
   })
 
@@ -113,12 +146,23 @@ describe('PATCH /api/lists/:id/countries/:countryId', () => {
       .toMatchObject({ notes: 'Lyon', group_id: 'a', color: GREEN })
   })
 
-  test('rejects an unknown group, and moving a US row between groups', async () => {
-    const fr = await addOk({ country_code: 'FR', group_id: 'a' })
-    expect((await api.updateCountry(listId, fr.id, { group_id: 'nope' })).json.error).toBe('Unknown group "nope"')
-    const us = await addOk({ country_code: 'US', group_id: 'a' })
-    expect((await api.updateCountry(listId, us.id, { group_id: 'b' })).json.error)
-      .toBe('Change the group by removing and adding the row')
+  test('rejects an unknown group', async () => {
+    const es = await addOk({ country_code: 'ES', group_id: 'a' })
+    expect((await api.updateCountry(listId, es.id, { group_id: 'nope' })).json.error).toBe('Unknown group "nope"')
+  })
+
+  // Rows saved before France, Canada, Brazil and China had regions are whole-country rows like the US one
+  test.each(['US', 'FR', 'CA', 'BR', 'CN'])('a %s row (or one of its regions) is not moved between groups, but takes notes', async (code) => {
+    const country = await addOk({ country_code: code, group_id: 'a' })
+    const region = await addOk({ country_code: code, region_code: `${code}-${{ US: 'TX', FR: 'IDF', CA: 'QC', BR: 'SP', CN: 'SC' }[code]}`, group_id: 'a' })
+    for (const row of [country, region]) {
+      for (const group_id of ['b', null]) {
+        expect((await api.updateCountry(listId, row.id, { group_id })).json.error)
+          .toBe('Change the group by removing and adding the row')
+      }
+      expect(await stored(row.id)).toMatchObject({ group_id: 'a', color: GREEN })
+    }
+    expect((await api.updateCountry(listId, country.id, { notes: 'Again' })).json.country).toMatchObject({ notes: 'Again', group_id: 'a' })
   })
 
   test('an unknown country is 404', async () => {

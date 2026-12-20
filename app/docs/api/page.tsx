@@ -89,7 +89,7 @@ const NAV = [
   ['objects', 'Objects'],
   ['lists', 'Lists'],
   ['countries', 'Countries'],
-  ['regions', 'US states'],
+  ['regions', 'States and regions'],
   ['public', 'Public lists'],
 ] as const
 
@@ -194,8 +194,8 @@ Authorization: Bearer mcl_your_key
               ['id', 'string', 'UUID of the row. Use it to update or remove the country.'],
               ['list_id', 'string', 'The list it belongs to.'],
               ['country_code', 'string', <>ISO 3166-1 alpha-2 code, e.g. <Code>FR</Code>.</>],
-              ['region_code', 'string | null', <>ISO 3166-2 code for a US state, e.g. <Code>US-TX</Code>. <Code>null</Code> for the country itself.</>],
-              ['country_name', 'string', 'Display name. For a state, the state\'s name.'],
+              ['region_code', 'string | null', <>Code of a region (a US state, a French region, ...), e.g. <Code>US-TX</Code> or <Code>FR-IDF</Code>. <Code>null</Code> for the country itself.</>],
+              ['country_name', 'string', 'Display name. For a region, the region\'s name.'],
               ['notes', 'string | null', 'Your notes.'],
               ['color', 'string', <>The color it&apos;s drawn in, set for you: its group&apos;s color, or <Code>#ef4444</Code> outside a group. Countries have no color of their own.</>],
               ['group_id', 'string | null', 'Id of one of the list\'s groups, or null.'],
@@ -274,7 +274,7 @@ curl -X PATCH ${BASE_URL}/api/lists/5aa682a2-… \\
               <Fields rows={[
                 ['country_code', 'string', 'Required. ISO 3166-1 alpha-2, e.g. JP.'],
                 ['country_name', 'string', 'Required. Display name.'],
-                ['region_code', 'string', <>Optional. A US state; see <a href="#regions" className="text-blue-400 hover:text-blue-300 hover:underline">US states</a>.</>],
+                ['region_code', 'string', <>Optional. A region; see <a href="#regions" className="text-blue-400 hover:text-blue-300 hover:underline">States and regions</a>.</>],
                 ['notes', 'string', 'Optional.'],
                 ['group_id', 'string', 'Optional id of one of the list\'s groups; an unknown id is a 400.'],
               ]} />
@@ -305,26 +305,49 @@ curl -X POST ${BASE_URL}/api/lists/5aa682a2-…/countries \\
 
             <Endpoint id="remove-country" method="DELETE" path="/api/lists/:id/countries/:countryId" title="Remove a country">
               <p>
-                Removing a country also removes its states in the same group. Returns <Code>{'{ "success": true }'}</Code>.
+                Removing a country also removes its states or regions in the same group. Returns <Code>{'{ "success": true }'}</Code>.
               </p>
             </Endpoint>
           </Section>
 
-          <Section id="regions" title="US states">
+          <Section id="regions" title="States and regions">
             <p className="text-white/70">
-              Lists can hold US states as well as countries. A state is a country row with <Code>country_code</Code>{' '}
-              <Code>US</Code> and a <Code>region_code</Code> such as <Code>US-CA</Code> (all 50 states and{' '}
-              <Code>US-DC</Code>). The state&apos;s name is filled in for you.
+              Lists can hold parts of some countries as well as whole countries. A region is a country row with a{' '}
+              <Code>region_code</Code>; its name is filled in for you.
             </p>
             <ul className="list-disc space-y-1 pl-5 text-white/70">
-              <li>Add the United States itself first, in the same group as the state.</li>
               <li>
-                Like any country, the US can be in several groups at once, one row per group, and each of those
-                rows has its own states.
+                <Code>US</Code>: the 50 states and Washington, D.C., e.g. <Code>US-CA</Code>, <Code>US-DC</Code>.
               </li>
               <li>
-                To move the US or a state to another group, remove it and add it again; <Code>PATCH</Code> can&apos;t
-                change their <Code>group_id</Code>.
+                <Code>CA</Code>: the 10 provinces and 3 territories, e.g. <Code>CA-QC</Code> (Quebec),{' '}
+                <Code>CA-YT</Code> (Yukon).
+              </li>
+              <li>
+                <Code>BR</Code>: the 26 states and the Federal District, e.g. <Code>BR-SP</Code> (São Paulo),{' '}
+                <Code>BR-DF</Code> (Federal District).
+              </li>
+              <li>
+                <Code>FR</Code>: the 13 regions, e.g. <Code>FR-IDF</Code> (Île-de-France), <Code>FR-COR</Code>{' '}
+                (Corsica), and the overseas departments <Code>FR-GP</Code> (Guadeloupe), <Code>FR-MQ</Code>{' '}
+                (Martinique), <Code>FR-GF</Code> (French Guiana), <Code>FR-RE</Code> (Réunion) and{' '}
+                <Code>FR-YT</Code> (Mayotte).
+              </li>
+              <li>
+                <Code>CN</Code>: the 22 provinces, 5 autonomous regions and 4 municipalities of mainland China,
+                e.g. <Code>CN-SC</Code> (Sichuan), <Code>CN-XZ</Code> (Tibet), <Code>CN-BJ</Code> (Beijing). Hong
+                Kong (<Code>HK</Code>), Macau (<Code>MO</Code>) and Taiwan (<Code>TW</Code>) are countries of their own.
+              </li>
+            </ul>
+            <ul className="list-disc space-y-1 pl-5 text-white/70">
+              <li>Add the country itself first, in the same group as the region.</li>
+              <li>
+                Like any country, these can be in several groups at once, one row per group, and each of those rows
+                has its own regions.
+              </li>
+              <li>
+                To move one of these countries or one of their regions to another group, remove it and add it again;{' '}
+                <Code>PATCH</Code> can&apos;t change their <Code>group_id</Code>.
               </li>
             </ul>
             <Pre>{`

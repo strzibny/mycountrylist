@@ -146,7 +146,7 @@ test('the editor’s save sequence: removals, groups, moves, then dropping remov
   const list = await createList(api, {
     groups: [groupA, groupB],
     countries: [
-      { country_code: 'FR', country_name: 'France', group_id: 'a' },
+      { country_code: 'ES', country_name: 'Spain', group_id: 'a' },
       { country_code: 'IT', country_name: 'Italy', group_id: 'a' },
     ],
   })
@@ -154,14 +154,14 @@ test('the editor’s save sequence: removals, groups, moves, then dropping remov
   const recolored = { ...groupB, color: '#a855f7' }
 
   expect((await api.deleteCountry(list.id, id('IT'))).status).toBe(200)
-  // The new groups plus the removed one, which still has France
+  // The new groups plus the removed one, which still has Spain
   expect((await api.updateList(list.id, { groups: [recolored, groupA] })).status).toBe(200)
   // The app sends the color it shows, which is the new group's
-  const moved = await api.updateCountry(list.id, id('FR'), { notes: '', color: recolored.color, group_id: 'b' })
+  const moved = await api.updateCountry(list.id, id('ES'), { notes: '', color: recolored.color, group_id: 'b' })
   expect(moved).toMatchObject({ status: 200, json: { country: { group_id: 'b', color: recolored.color } } })
   expect((await api.updateList(list.id, { groups: [recolored] })).status).toBe(200)
 
   const saved = (await api.getList(list.id)).json.list
   expect(saved.groups).toEqual([recolored])
-  expect(saved.countries).toMatchObject([{ country_code: 'FR', group_id: 'b', color: recolored.color }])
+  expect(saved.countries).toMatchObject([{ country_code: 'ES', group_id: 'b', color: recolored.color }])
 })

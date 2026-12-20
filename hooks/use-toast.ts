@@ -4,13 +4,15 @@ interface ToastOptions {
   title: string
   description?: string
   variant?: 'default' | 'destructive'
+  /** A button in the toast, e.g. Undo */
+  action?: { label: string; onClick: () => void }
 }
 
-function showToast({ title, description, variant }: ToastOptions) {
+function showToast({ title, description, variant, action }: ToastOptions) {
   if (variant === 'destructive') {
-    toast.error(title, { description })
+    toast.error(title, { description, action })
   } else {
-    toast.success(title, { description })
+    toast.success(title, { description, action })
   }
 }
 

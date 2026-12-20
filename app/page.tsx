@@ -34,7 +34,7 @@ import { countCountries, REGION_COUNTRIES, regionNoun, rowKey, rowKeyOf, selecti
 import {
   addSelection, ensureRegionParents, filterByGroup, globeColors, groupSection, hasSelection, removeGroupSelections, removeSelection,
   addCountryToGroup, globeClickAction, groupsOfCountry, planListSave, searchCountries, setSelectionGroup, toggleCountryGroup,
-  updateSelection, withDerivedColors, type SelectionTarget,
+  unusedFocusRow, updateSelection, withDerivedColors, type GlobeFocus, type SelectionTarget,
 } from '@/lib/selections'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Input } from '@/components/ui/input'
@@ -64,6 +64,7 @@ export default function Home() {
     updateNotes,
     updateCountryGroup,
     clearSelections,
+    restoreSelections,
     isHydrated,
   } = useUnsavedSelections()
 
@@ -90,7 +91,7 @@ export default function Home() {
   const [pendingCountry, setPendingCountry] = useState<SelectionTarget | null>(null)
   const [activeGroup, setActiveGroup] = useState<string | null>(null)
   // Country zoomed into on the globe to pick its regions (US states) for one group; null = world view
-  const [focus, setFocus] = useState<{ country: string; group: string | null } | null>(null)
+  const [focus, setFocus] = useState<GlobeFocus | null>(null)
   const focusCountry = focus?.country ?? null
 
   // Fetch lists when user logs in
@@ -284,8 +285,9 @@ export default function Home() {
 
   /** Zoom into a country to pick its regions for one group, adding the country to that group. */
   const enterFocus = useCallback((countryCode: string, countryName: string, groupId: string | null) => {
-    if (!hasSelection(allSelections, rowKeyOf(countryCode, null, groupId))) addToActive({ countryCode, countryName }, groupId)
-    setFocus({ country: countryCode, group: groupId })
+    const autoAdded = !hasSelection(allSelections, rowKeyOf(countryCode, null, groupId))
+    if (autoAdded) addToActive({ countryCode, countryName }, groupId)
+    setFocus({ country: countryCode, group: groupId, autoAdded })
   }, [allSelections, addToActive])
 
   // After a globe pick, show the selection (or the list being edited). On phones the
@@ -296,15 +298,22 @@ export default function Home() {
   }, [editingListId])
 
   const handleCountryClick = useCallback((countryCode: string, countryName: string) => {
+    // Zoomed into China only to reach Hong Kong: China goes, Hong Kong stays
+    const unused = unusedFocusRow(allSelections, focus, countryCode)
+    if (unused) {
+      removeFromActive(unused)
+      setFocus(f => f && { ...f, autoAdded: false })
+    }
     const action = globeClickAction(countryCode, activeGroup, activeGroups.length)
     if (action.kind === 'focus') enterFocus(countryCode, countryName, action.groupId)
     else if (action.kind === 'toggle') toggleInActive(countryCode, countryName, action.groupId)
     else setPendingCountry({ countryCode, countryName, focusAfter: action.kind === 'choose-focus-group' })
     showPanelAfterPick()
-  }, [activeGroups.length, activeGroup, enterFocus, toggleInActive, showPanelAfterPick])
+  }, [allSelections, focus, removeFromActive, activeGroups.length, activeGroup, enterFocus, toggleInActive, showPanelAfterPick])
 
   const handleRegionClick = useCallback((regionCode: string, regionName: string, countryCode: string) => {
     if (!focus) return
+    if (focus.autoAdded) setFocus({ ...focus, autoAdded: false }) // picking a region keeps the country
     const key = rowKeyOf(countryCode, regionCode, focus.group)
     if (hasSelection(allSelections, key)) {
       removeFromActive(key)
@@ -387,6 +396,19 @@ export default function Home() {
     clearSelections()
     setPanelView('none')
     toast({ title: 'Start selecting countries for your new list' })
+  }
+
+  /** Throw away the list being built (not saved yet). Undo in the toast puts it back. */
+  const handleDiscard = () => {
+    const saved = { selections, groups }
+    setFocus(null)
+    setActiveGroup(null)
+    clearSelections()
+    setPanelView('none')
+    toast({
+      title: 'List discarded',
+      action: { label: 'Undo', onClick: () => restoreSelections(saved.selections, saved.groups) },
+    })
   }
 
   const handleBackToLists = () => {
@@ -557,58 +579,82 @@ export default function Home() {
 
         {/* Zoomed into a country: pick its regions for one group */}
         {focus && focusCountry && (
-          <div className="absolute top-16 inset-x-2 md:top-20 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 z-10 bg-card/90 backdrop-blur border border-border rounded-lg shadow-lg pl-3 md:pl-4 pr-2 py-2 flex items-center gap-2 md:gap-3">
-            <span className="text-xl">{getFlagEmoji(focusCountry)}</span>
-            <div className="text-sm min-w-0 flex-1">
-              <div className="flex items-center gap-2 min-w-0">
-                <p className="font-medium text-foreground truncate">{focusCountryName}</p>
-                {activeGroups.length > 0 && (
-                  <label className="flex shrink-0 items-center gap-1.5 rounded-md border border-border pl-2 pr-1 py-0.5 text-xs text-foreground/80" title="Group you're picking for">
-                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: focusGroup?.color ?? DEFAULT_COLOR }} />
-                    <select
-                      className="bg-transparent outline-none cursor-pointer"
-                      value={focus.group ?? ''}
-                      onChange={(e) => setFocus({ country: focus.country, group: e.target.value || null })}
-                    >
-                      {activeGroups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
-                      <option value="">No group</option>
-                    </select>
-                  </label>
-                )}
+          <div className="absolute top-16 inset-x-2 md:top-20 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 z-10 bg-card/90 backdrop-blur border border-border rounded-lg shadow-lg pl-3 md:pl-4 pr-2 py-2 flex flex-col gap-2">
+            <div className="flex items-center gap-2 md:gap-3">
+              <span className="text-xl">{getFlagEmoji(focusCountry)}</span>
+              <div className="text-sm min-w-0 flex-1">
+                <div className="flex items-center gap-2 min-w-0">
+                  <p className="font-medium text-foreground truncate">{focusCountryName}</p>
+                  {activeGroups.length > 0 && (
+                    <label className="flex shrink-0 items-center gap-1.5 rounded-md border border-border pl-2 pr-1 py-0.5 text-xs text-foreground/80" title="Group you're picking for">
+                      <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: focusGroup?.color ?? DEFAULT_COLOR }} />
+                      <select
+                        className="bg-transparent outline-none cursor-pointer"
+                        value={focus.group ?? ''}
+                        onChange={(e) => setFocus({ country: focus.country, group: e.target.value || null })}
+                      >
+                        {activeGroups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
+                        <option value="">No group</option>
+                      </select>
+                    </label>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground truncate">
+                  {!focusCountrySelected
+                    ? activeGroups.length > 0 ? 'Not in this group yet' : 'Not in your list'
+                    : focusRegionCount > 0
+                      ? `${regionNoun(focusCountry, focusRegionCount)} selected`
+                      : `Whole country · click ${REGION_COUNTRIES[focusCountry]?.noun[1] ?? 'regions'} to pick them`}
+                </p>
               </div>
-              <p className="text-xs text-muted-foreground truncate">
-                {!focusCountrySelected
-                  ? activeGroups.length > 0 ? 'Not in this group yet' : 'Not in your list'
-                  : focusRegionCount > 0
-                    ? `${regionNoun(focusCountry, focusRegionCount)} selected`
-                    : `Whole country · click ${REGION_COUNTRIES[focusCountry]?.noun[1] ?? 'regions'} to pick them`}
-              </p>
+              {focusCountrySelected ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-muted-foreground hover:text-red-400"
+                  onClick={() => removeFromActive(rowKeyOf(focusCountry, null, focus.group))}
+                  title={`Remove ${focusCountryName}${focusRegionCount > 0 ? ` and its ${REGION_COUNTRIES[focusCountry]?.noun[1] ?? 'regions'}` : ''}${focusGroup ? ` from ${focusGroup.name}` : ''}`}
+                >
+                  <Trash2 className="h-4 w-4 sm:mr-1" />
+                  <span className="hidden sm:inline">Remove</span>
+                </Button>
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => addToActive({ countryCode: focusCountry, countryName: focusCountryName }, focus.group)}
+                >
+                  <Plus className="h-4 w-4 mr-1" />
+                  Add<span className="hidden sm:inline">&nbsp;whole country</span>
+                </Button>
+              )}
+              <Button size="sm" variant="outline" onClick={() => setFocus(null)} title="Back to world (Esc)">
+                <ChevronLeft className="h-4 w-4 mr-1" />
+                World
+              </Button>
             </div>
-            {focusCountrySelected ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-muted-foreground hover:text-red-400"
-                onClick={() => removeFromActive(rowKeyOf(focusCountry, null, focus.group))}
-                title={`Remove ${focusCountryName}${focusRegionCount > 0 ? ` and its ${REGION_COUNTRIES[focusCountry]?.noun[1] ?? 'regions'}` : ''}${focusGroup ? ` from ${focusGroup.name}` : ''}`}
-              >
-                <Trash2 className="h-4 w-4 sm:mr-1" />
-                <span className="hidden sm:inline">Remove</span>
-              </Button>
-            ) : (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => addToActive({ countryCode: focusCountry, countryName: focusCountryName }, focus.group)}
-              >
-                <Plus className="h-4 w-4 mr-1" />
-                Add<span className="hidden sm:inline">&nbsp;whole country</span>
-              </Button>
+            {/* Far-flung regions (France's overseas departments): pick them here too, not only on the globe */}
+            {REGION_COUNTRIES[focusCountry]?.regions.some(r => r.remote) && (
+              <div className="flex flex-wrap items-center gap-1.5 md:max-w-2xl">
+                <span className="text-xs text-muted-foreground mr-0.5">{REGION_COUNTRIES[focusCountry].remoteLabel}</span>
+                {REGION_COUNTRIES[focusCountry].regions.filter(r => r.remote).map((region) => {
+                  const picked = focusRows.some(s => s.region_code === region.code)
+                  const color = focusGroup?.color ?? DEFAULT_COLOR
+                  return (
+                    <button
+                      key={region.code}
+                      type="button"
+                      aria-pressed={picked}
+                      onClick={() => handleRegionClick(region.code, region.name, focusCountry)}
+                      className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${picked ? 'text-foreground' : 'border-border text-foreground/70 hover:text-foreground hover:bg-muted/60'}`}
+                      style={picked ? { borderColor: color, backgroundColor: `color-mix(in srgb, ${color} 25%, transparent)` } : undefined}
+                    >
+                      {region.name}
+                    </button>
+                  )
+                })}
+              </div>
             )}
-            <Button size="sm" variant="outline" onClick={() => setFocus(null)} title="Back to world (Esc)">
-              <ChevronLeft className="h-4 w-4 mr-1" />
-              World
-            </Button>
           </div>
         )}
 
@@ -659,9 +705,23 @@ export default function Home() {
           <SidePanel onClose={() => setPanelView('none')}>
             <div className="flex items-center justify-between px-4 py-3 border-b border-border">
               <h3 className="font-medium text-foreground">Your Selection</h3>
-              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setPanelView('none')}>
-                <X className="h-4 w-4" />
-              </Button>
+              <div className="flex items-center gap-1">
+                {(selections.length > 0 || groups.length > 0) && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 text-muted-foreground hover:text-red-400"
+                    onClick={handleDiscard}
+                    title="Discard this list (it isn't saved)"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    Discard
+                  </Button>
+                )}
+                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setPanelView('none')}>
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
             </div>
             <div className="flex-1 overflow-hidden">
               <CountryPanel
@@ -752,13 +812,22 @@ export default function Home() {
 
         {/* Bottom CTA - for new selections only */}
         {selections.length > 0 && !editingListId && panelView !== 'selection' && (
-          <div className="hidden md:block absolute bottom-6 left-32 z-10">
+          <div className="hidden md:flex items-center gap-2 absolute bottom-6 left-32 z-10">
             <Button
               size="lg"
               className="bg-blue-600 hover:bg-blue-700 shadow-lg"
               onClick={handleSaveClick}
             >
               Save list
+            </Button>
+            <Button
+              size="lg"
+              variant="outline"
+              className="shadow-lg bg-card/90 backdrop-blur"
+              onClick={handleDiscard}
+              title="Discard this list (it isn't saved)"
+            >
+              Discard
             </Button>
           </div>
         )}
@@ -1376,15 +1445,15 @@ function CountryItemEdit({ country, regions = [], groups, onRemove, onUpdateGrou
     <div
       className={isRegion ? 'bg-card rounded-md p-1.5 mt-1.5' : 'bg-muted/50 rounded-lg p-2.5 ml-2 mb-2'}
     >
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           <FlagBadge countryCode={country.country_code} regionCode={country.region_code} color={country.color} />
-          <span className="font-medium text-foreground text-sm">{country.country_name}</span>
+          <span className="font-medium text-foreground text-sm truncate" title={country.country_name}>{country.country_name}</span>
           {regions.length > 0 && (
             <span className="text-xs text-muted-foreground shrink-0">{regionNoun(country.country_code, regions.length)}</span>
           )}
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 shrink-0">
           <Button
             variant="ghost"
             size="icon"

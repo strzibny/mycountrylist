@@ -255,6 +255,27 @@ export function globeClickAction(countryCode: string, activeGroup: string | null
   return { kind: 'choose-groups' }
 }
 
+/** The country zoomed into on the globe, for one group. `autoAdded`: zooming in is what added it. */
+export interface GlobeFocus {
+  country: string
+  group: string | null
+  autoAdded?: boolean
+}
+
+/**
+ * Clicking a country zooms in and adds it, but a click on a small neighbour (Hong Kong
+ * next to China) often lands on the big one first. So when the zoom added the country and
+ * no region was picked yet, clicking another country takes the zoomed-in one back out:
+ * returns the key of the row to remove, or null to keep it.
+ */
+export function unusedFocusRow(list: UnsavedCountrySelection[], focus: GlobeFocus | null, clickedCountry: string) {
+  if (!focus?.autoAdded || clickedCountry === focus.country) return null
+  const key = rowKeyOf(focus.country, null, focus.group)
+  const regionPicked = list.some((s) =>
+    s.country_code === focus.country && s.region_code && (s.group_id ?? null) === (focus.group ?? null))
+  return hasSelection(list, key) && !regionPicked ? key : null
+}
+
 /** A saved row as the API returns it (ListCountry). */
 interface SavedRow {
   id: string

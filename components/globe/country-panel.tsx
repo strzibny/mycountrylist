@@ -377,15 +377,15 @@ function CountryItem({ country, regions = [], groups, onRemove, onUpdateNotes, o
     <div
       className={isRegion ? 'bg-card rounded-md p-1.5 mt-1.5' : 'bg-muted/50 rounded-lg p-2.5 ml-2 mb-2'}
     >
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           <FlagBadge countryCode={country.country_code} regionCode={country.region_code} color={country.color} />
-          <span className="font-medium text-foreground text-sm">{country.country_name}</span>
+          <span className="font-medium text-foreground text-sm truncate" title={country.country_name}>{country.country_name}</span>
           {regions.length > 0 && (
             <span className="text-xs text-muted-foreground shrink-0">{regionNoun(country.country_code, regions.length)}</span>
           )}
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 shrink-0">
           <Button
             variant="ghost"
             size="icon"
