@@ -76,7 +76,7 @@ export function PublicListView({ list }: { list: SharedList }) {
     [color, sectionOf(list.countries, c => colorOf(c) === color)] as const)
 
   return (
-    <div className="h-dvh w-screen overflow-hidden bg-gray-950">
+    <div className="fixed inset-0 overflow-hidden bg-gray-950">
       {/* Header */}
       <header className="absolute top-0 left-0 right-0 z-20 bg-gradient-to-b from-gray-900/80 to-transparent">
         <div className="flex h-16 items-center justify-between gap-2 px-4 md:px-6">
